@@ -19,6 +19,8 @@
     passwordRecoveryActive: false,
     authRevision: 0,
     classesRequest: 0,
+    comparisonRequest: 0,
+    classSelection: 0,
     studentsRequest: 0,
     journalRequest: 0,
     pinStudentId: null,
@@ -145,6 +147,8 @@
   function clearWorkspace() {
     closeStudentPinForm();
     panelState.classesRequest += 1;
+    panelState.comparisonRequest += 1;
+    panelState.classSelection += 1;
     panelState.studentsRequest += 1;
     panelState.journalRequest += 1;
     panelState.classes = [];
@@ -154,8 +158,13 @@
     panelState.journalUpdatedAt = null;
     element('onlineJournalUpdatedAt').textContent = '';
     element('onlineJournalUpdatedAt').hidden = true;
-    ['teacherClassList', 'classStudentRows', 'onlineJournalRows'].forEach(id => { element(id).innerHTML = ''; });
-    ['selected-class-title', 'selectedClassSchool', 'selectedClassCode',
+    ['teacherClassList', 'classStudentRows', 'onlineJournalRows', 'classGameCountsRows'].forEach(id => { element(id).innerHTML = ''; });
+    renderClassAssessment(null);
+    element('classGameCountsTable').hidden = true;
+    element('adminUnassignedGames').hidden = true;
+    setMessage('classGameCountsMessage', '');
+    setButtonBusy(element('refreshClassGameCountsBtn'), false);
+    ['selected-class-title', 'selectedClassSchool', 'selectedClassCode', 'selectedClassCreatedAt', 'selectedClassEarlierGames',
       'teacherProfileName', 'teacherProfileSchool', 'teacherRoleBadge',
       'adminTeacherCount', 'adminClassCount', 'adminStudentCount', 'adminGameCount'].forEach(id => {
       element(id).textContent = '';
@@ -222,8 +231,39 @@
     }
 
     showSignedIn(result.profile);
-    await loadClasses();
-    if (revision === panelState.authRevision && result.profile.role === 'admin') await loadAdminOverview();
+    await Promise.all([
+      loadClasses(),
+      loadClassGameCounts(),
+      result.profile.role === 'admin' ? loadAdminOverview() : null,
+    ]);
+  }
+
+  async function loadClassGameCounts() {
+    if (!panelState.profile) return;
+    const revision = panelState.authRevision;
+    const request = ++panelState.comparisonRequest;
+    const button = element('refreshClassGameCountsBtn');
+    setButtonBusy(button, true, 'Зареждане...');
+    setMessage('classGameCountsMessage', '');
+    const result = await window.dbService.getClassGameCounts();
+    if (!isCurrentTeacher(revision) || request !== panelState.comparisonRequest) return;
+    setButtonBusy(button, false);
+
+    if (!result.ok) {
+      setMessage('classGameCountsMessage', 'Сравнението на класовете не можа да се зареди.', 'bad');
+      return;
+    }
+    element('classGameCountsRows').innerHTML = result.data.map(item => [
+      '<tr>',
+      `<th scope="row">${escapeText(item.class_name)}</th>`,
+      `<td>${escapeText(item.school_name || '—')}</td>`,
+      `<td>${escapeText(item.academic_year || '—')}</td>`,
+      `<td><strong>${escapeText(item.assessed_games ?? '—')}</strong></td>`,
+      `<td>${escapeText(item.historical_records ?? item.game_count)}</td>`,
+      '</tr>',
+    ].join('')).join('');
+    element('classGameCountsTable').hidden = !result.data.length;
+    if (!result.data.length) setMessage('classGameCountsMessage', 'Все още няма класове за сравнение.');
   }
 
   function renderClassList() {
@@ -237,7 +277,10 @@
       const active = panelState.selectedClass && panelState.selectedClass.id === classItem.id;
       return [
         `<button class="teacher-class-button${active ? ' active' : ''}" type="button" data-class-id="${escapeText(classItem.id)}">`,
-        `<span><strong>${escapeText(classItem.class_name)}</strong><small>${escapeText(classItem.school_name)}</small></span>`,
+        '<span>',
+        `<strong>${escapeText(classItem.class_name)}</strong><small>${escapeText(classItem.school_name)}</small>`,
+        `<small>Записи в дневника: ${escapeText(classItem.gameCount ?? '—')}</small>`,
+        '</span>',
         `<em>${escapeText(classItem.class_code)}</em>`,
         '</button>',
       ].join('');
@@ -316,6 +359,7 @@
     if (!selected) return;
 
     closeStudentPinForm();
+    panelState.classSelection += 1;
     panelState.selectedClass = selected;
     panelState.journalRequest += 1;
     panelState.students = [];
@@ -325,19 +369,40 @@
     element('onlineJournalUpdatedAt').hidden = true;
     renderStudents();
     renderOnlineJournal();
+    renderClassAssessment(null);
     setButtonBusy(element('loadOnlineJournalBtn'), false);
     renderClassList();
     element('classEmptyState').hidden = true;
     element('classDetail').hidden = false;
     element('selected-class-title').textContent = selected.class_name;
     element('selectedClassSchool').textContent = selected.school_name;
+    element('selectedClassCreatedAt').textContent = `Създаден на: ${formatPlayedAt(selected.created_at)}`;
     element('selectedClassCode').textContent = selected.class_code;
     element('onlineJournal').hidden = true;
     element('loadOnlineJournalBtn').textContent = 'Отвори дневника';
     element('addStudentForm').hidden = true;
     setMessage('studentFormMessage', '');
     setMessage('onlineJournalMessage', '');
-    await loadStudents();
+    await Promise.all([loadStudents(), loadEarlierGames(selected)]);
+  }
+
+  async function loadEarlierGames(selected) {
+    const status = element('selectedClassEarlierGames');
+    status.hidden = true;
+    status.textContent = '';
+    if (panelState.profile?.role !== 'admin' || !selected.created_at) return;
+
+    const revision = panelState.authRevision;
+    const selection = panelState.classSelection;
+    const result = await window.dbService.getGamesBeforeClassCreation(selected.id, selected.created_at);
+    if (!isCurrentTeacher(revision, selected.id) || selection !== panelState.classSelection) return;
+    if (result.ok) {
+      const { total, unassigned, selectedClass } = result.data;
+      status.textContent = `Игри преди създаването: ${total}. От тях без клас: ${unassigned}, към този клас: ${selectedClass}.`;
+    } else {
+      status.textContent = 'Броят на игрите преди създаването на класа не можа да се зареди.';
+    }
+    status.hidden = false;
   }
 
   function formatPlayedAt(value) {
@@ -364,10 +429,29 @@
       `<td>${escapeText(result.student_name || 'Ученик')}</td>`,
       `<td>${escapeText(GAME_NAMES[result.game_key] || result.game_key)}</td>`,
       `<td>${escapeText(result.score)}/${escapeText(result.total_questions)}</td>`,
+      `<td>${result.first_try_correct == null ? 'Стар запис' : `${escapeText(result.first_try_correct)}/${escapeText(result.total_questions)}`}</td>`,
       `<td>${escapeText(result.stars)}</td>`,
-      `<td>${escapeText(formatSeconds(result.time_spent_seconds))}</td>`,
+      `<td>${result.first_try_correct == null ? '—' : escapeText(formatSeconds(result.time_spent_seconds))}</td>`,
       '</tr>',
     ].join('')).join('');
+  }
+
+  function renderClassAssessment(result) {
+    const data = result?.ok ? result.data : [];
+    element('classAssessmentRows').innerHTML = data.map(student => {
+      const tasks = student.tasks;
+      const firstTry = tasks ? `${student.first_try}/${tasks} (${Math.round(student.first_try * 100 / tasks)}%)` : '—';
+      return [
+        '<tr>',
+        `<th scope="row">${escapeText(student.display_name)}</th>`,
+        `<td>${escapeText(student.games)}</td>`,
+        `<td>${tasks ? `${escapeText(student.correct)}/${escapeText(tasks)}` : '—'}</td>`,
+        `<td>${escapeText(firstTry)}</td>`,
+        '</tr>',
+      ].join('');
+    }).join('');
+    element('classAssessmentTable').hidden = !data.length;
+    setMessage('classAssessmentMessage', result && !result.ok ? 'Справката по ученици не можа да се зареди.' : '', result && !result.ok ? 'bad' : '');
   }
 
   async function loadOnlineJournal() {
@@ -379,7 +463,10 @@
     setButtonBusy(button, true, 'Зареждане...');
     setMessage('onlineJournalMessage', '');
 
-    const result = await window.dbService.getClassResults(classId);
+    const [result, assessment] = await Promise.all([
+      window.dbService.getClassResults(classId),
+      window.dbService.getClassAssessment(classId),
+    ]);
     if (!isCurrentTeacher(revision, classId) || request !== panelState.journalRequest) return;
     setButtonBusy(button, false);
     if (!result.ok) {
@@ -398,7 +485,12 @@
           : `Дневникът е обновен. Добавени са ${newCount} нови резултата.`;
     panelState.results = result.data;
     panelState.journalUpdatedAt = new Date();
+    if (Number.isSafeInteger(result.count) && panelState.selectedClass.gameCount !== result.count) {
+      panelState.selectedClass.gameCount = result.count;
+      renderClassList();
+    }
     renderOnlineJournal();
+    renderClassAssessment(assessment);
     element('onlineJournal').hidden = false;
     button.textContent = 'Обнови дневника';
     setMessage('onlineJournalMessage', message, 'good');
@@ -417,6 +509,9 @@
     element('adminClassCount').textContent = result.data.classes;
     element('adminStudentCount').textContent = result.data.students;
     element('adminGameCount').textContent = result.data.games;
+    const unassigned = element('adminUnassignedGames');
+    unassigned.textContent = `Записани игри без посочен клас: ${result.data.unassignedGames}.`;
+    unassigned.hidden = !(result.data.unassignedGames > 0);
   }
 
   function bindAuthEvents() {
@@ -605,6 +700,7 @@
       form.hidden = true;
       setMessage('classFormMessage', `Класът е създаден с код ${result.data.class_code}.`, 'good');
       await loadClasses(result.data.id);
+      if (isCurrentTeacher(revision)) await loadClassGameCounts();
       if (isCurrentTeacher(revision) && panelState.profile.role === 'admin') await loadAdminOverview();
     });
 
@@ -796,10 +892,12 @@
       panelState.selectedClass = null;
       setMessage('classFormMessage', `Класът ${deletedClassName} е изтрит.`, 'good');
       await loadClasses();
+      if (isCurrentTeacher(revision)) await loadClassGameCounts();
       if (isCurrentTeacher(revision) && panelState.profile.role === 'admin') await loadAdminOverview();
     });
 
     element('loadOnlineJournalBtn').addEventListener('click', loadOnlineJournal);
+    element('refreshClassGameCountsBtn').addEventListener('click', loadClassGameCounts);
   }
 
   function initTeacherPanel() {

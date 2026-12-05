@@ -156,7 +156,12 @@ async function environment(initialProfile = null, initialStudent = null, options
       },
       onAuthStateChange(callback) { authCallback = callback; return null; },
     },
-    dbService: { async getTeacherClasses() { return { ok: true, data: [] }; }, ...options.dbService },
+    dbService: {
+      async getTeacherClasses() { return { ok: true, data: [] }; },
+      async getClassGameCounts() { return { ok: true, data: [] }; },
+      async getClassAssessment() { return { ok: true, data: [] }; },
+      ...options.dbService,
+    },
   };
   const context = vm.createContext({
     window, document, console, ...timers, Date: options.Date || Date,

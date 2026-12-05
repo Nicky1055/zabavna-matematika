@@ -4,8 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { environment, tick, profile } = require('./access-navigation.cjs');
 
-const classA = { id: 'class-a', class_name: 'A', class_code: 'MAT-AAAAAA' };
-const classB = { id: 'class-b', class_name: 'B', class_code: 'MAT-BBBBBB' };
+const classA = { id: 'class-a', class_name: 'A', class_code: 'MAT-AAAAAA', gameCount: 215 };
+const classB = { id: 'class-b', class_name: 'B', class_code: 'MAT-BBBBBB', gameCount: 0 };
 const chooseClass = (env, classId) => env.node('teacherClassList').trigger('click', {
   closest: () => ({ dataset: { classId } }),
 });
@@ -24,7 +24,7 @@ async function journalEnvironment() {
     static now() { return time; }
   }
   const env = await environment(profile, null, { Date: Clock, dbService: {
-    async getTeacherClasses() { return { ok: true, data: [classA, classB] }; },
+    async getTeacherClasses() { return { ok: true, data: [{ ...classA }, { ...classB }] }; },
     async getStudentsByClass() { return { ok: true, data: [] }; },
     async getClassResults() { return response; },
   } });
@@ -51,6 +51,18 @@ test('first load confirms success without labelling existing results as new', as
   assert.equal(timestamp(env), `Последно успешно обновяване: ${formatTime(initialTime)}`);
   assert.equal(env.node('onlineJournalUpdatedAt').hidden, false);
   assert.equal(env.node('onlineJournalMessage').className, 'feedback good');
+});
+
+test('each class displays its total independently of the visible journal rows', async () => {
+  const env = await journalEnvironment();
+  const classList = env.node('teacherClassList');
+  assert.match(classList.innerHTML, /data-class-id="class-a"[^]*?Записи в дневника: 215<\/small>/);
+  assert.match(classList.innerHTML, /data-class-id="class-b"[^]*?Записи в дневника: 0<\/small>/);
+
+  env.respond({ ok: true, data: [row('latest-result')], count: 216 });
+  await refresh(env);
+  assert.match(classList.innerHTML, /data-class-id="class-a"[^]*?Записи в дневника: 216<\/small>/);
+  assert.match(classList.innerHTML, /data-class-id="class-b"[^]*?Записи в дневника: 0<\/small>/);
 });
 
 test('unchanged results confirm no new results and update the time', async () => {

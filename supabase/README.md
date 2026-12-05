@@ -27,6 +27,31 @@ direct result insertion. Students must sign in again after updating the website.
 - security-test-report-20260831.json: successful rollback-test report.
 - deployment-report-20260831.json: successful deployment and unchanged row counts.
 
+## Class comparison and result delivery
+
+Apply `20261205_class_game_comparison.sql` and then `20261205_assessment_results.sql` to the Supabase project before
+publishing the matching `index.html`, `db-service.js`, `app.js`,
+`access-control.js` and `teacher-panel.js`. The migration adds two RPCs and
+leaves the original result RPC available for older versions of the website.
+
+Signed-in teachers and administrators can compare counts for all classes.
+The comparison exposes class labels, school, academic year and total games.
+The existing policies still govern individual results and class diaries.
+Games whose records have no class are listed separately in the admin overview.
+
+Completed games for signed-in pupils are queued in the browser until the
+server confirms the save. After a temporary failure the browser retries, and
+after a session expires the same pupil must sign in on that device to resume.
+The server derives pupil and class from the verified session and records each
+attempt ID at most once. Records already present in the database are unchanged.
+
+The assessment migration separates complete games recorded under the new
+rules from historical rows. The journal summarizes all new games for each
+pupil, including final answers and first-try answers, regardless of the
+200-row detail limit. A full Robot game consists of five rounds. The Family
+example does not produce a journal record. These are practice metrics from
+client-side games, not independently proctored assessment results.
+
 ## Authorization
 
 Teachers read and manage only classes whose teacher_id equals auth.uid().
@@ -70,8 +95,7 @@ the server, the token remains valid until expiry. No token is placed in URLs.
 Result RPCs derive student_id, class_id and student_name from the verified token,
 not supplied browser IDs. They validate the seven game keys and numeric ranges.
 This enforces identity/ownership, not anti-cheat verification of answers: game
-logic is still client-side. Guests remain local-only. Network failures preserve
-mathLog; automatic retry of missed uploads is not implemented.
+logic is still client-side. Guests remain local-only.
 
 ## Verification
 

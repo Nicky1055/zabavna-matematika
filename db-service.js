@@ -1,5 +1,9 @@
 (() => {
-  const STUDENT_SESSION_KEY = 'mathStudentSession';
+  const PENDING_GAME_PREFIX = 'mathPendingGame:';
+  const pendingGames = new Map();
+  const GAME_SYNC_RETRY_MS = 15000;
+  let activeSync = null;
+  let retryTimer;
 
   function logWarning(message, error) {
     const detail = error && error.message ? ` ${error.message}` : '';
@@ -16,15 +20,9 @@
   }
 
   function getStudentSession() {
-    try {
-      const rawSession = window.localStorage.getItem(STUDENT_SESSION_KEY);
-      const session = rawSession ? JSON.parse(rawSession) : null;
-      if (!session || !/^[a-f0-9]{64}$/.test(session.sessionToken || '')
-        || !(Date.parse(session.expiresAt) > Date.now())) return null;
-      return session;
-    } catch (error) {
-      return null;
-    }
+    const session = window.accessControl?.getStudentSession?.();
+    if (!session?.studentId || !session.classId || !/^[a-f0-9]{64}$/.test(session.sessionToken || '')) return null;
+    return session;
   }
 
   function normalizeClassCode(value) {
@@ -59,35 +57,102 @@
     return callRpc('math_student_logout', { p_session_token: sessionToken });
   }
 
+  function getPendingGames(session) {
+    const saved = new Map(pendingGames);
+    try {
+      const storage = window.localStorage;
+      for (let index = 0; index < storage.length; index++) {
+        const key = storage.key(index);
+        if (!key?.startsWith(PENDING_GAME_PREFIX)) continue;
+        const game = JSON.parse(storage.getItem(key));
+        if (game?.payload?.p_attempt_id === key.slice(PENDING_GAME_PREFIX.length)) saved.set(key, game);
+      }
+    } catch { /* Games still in memory can be sent if browser storage is unavailable. */ }
+    return [...saved].filter(([, game]) => game.studentId === session.studentId && game.classId === session.classId);
+  }
+
+  function reportGameSync(result) {
+    window.clearTimeout?.(retryTimer);
+    if (result.pending && result.reason !== 'session_expired') {
+      retryTimer = window.setTimeout?.(() => { void flushPendingGameResults(); }, GAME_SYNC_RETRY_MS);
+    }
+    window.dispatchEvent?.(new CustomEvent('math:game-sync', { detail: result }));
+    return result;
+  }
+
+  async function flushPendingGameResults() {
+    if (window.accessControl?.getCurrentRole() !== 'student') return { ok: true, skipped: true };
+    const session = getStudentSession();
+    if (!session) return { ok: false, reason: 'session_expired' };
+    if (activeSync) {
+      const result = await activeSync;
+      if (result.ok || result.reason === 'session_changed' || result.reason === 'invalid_result') return flushPendingGameResults();
+      return result;
+    }
+
+    activeSync = (async () => {
+      let saved = 0;
+      const processed = new Set();
+      let games = getPendingGames(session);
+      let rejected = false;
+      while (games.length > 0) {
+        if (window.accessControl?.getCurrentRole() !== 'student' || getStudentSession()?.sessionToken !== session.sessionToken) {
+          return { ok: false, reason: 'session_changed' };
+        }
+        if (!(Date.parse(session.expiresAt) > Date.now())) {
+          return reportGameSync({ ok: false, pending: true, reason: 'session_expired' });
+        }
+        const [key, game] = games[0];
+        const rpc = game.payload.p_first_try_correct === undefined ? 'math_save_game_result_v2' : 'math_save_game_result_v3';
+        const result = await callRpc(rpc, { ...game.payload, p_session_token: session.sessionToken });
+        if (result.ok || result.reason === 'invalid_result') {
+          pendingGames.delete(key);
+          try { window.localStorage.removeItem(key); } catch { /* The server deduplicates retained entries. */ }
+        }
+        if (window.accessControl?.getCurrentRole() !== 'student' || getStudentSession()?.sessionToken !== session.sessionToken) {
+          return { ok: false, reason: 'session_changed' };
+        }
+        if (result.ok) saved++;
+        else if (result.reason === 'invalid_result') rejected = true;
+        else return reportGameSync({ ...result, pending: true });
+        processed.add(key);
+        games = getPendingGames(session).filter(([pendingKey]) => !processed.has(pendingKey));
+      }
+      if (rejected) return reportGameSync({ ok: false, saved, reason: 'invalid_result' });
+      return saved ? reportGameSync({ ok: true, saved }) : { ok: true, skipped: true };
+    })();
+
+    try { return await activeSync; }
+    finally { activeSync = null; }
+  }
+
   async function saveGameResult(resultData) {
     try {
-      const activeRole = window.accessControl && typeof window.accessControl.getCurrentRole === 'function'
-        ? window.accessControl.getCurrentRole()
-        : 'guest';
-      if (activeRole !== 'student') return { ok: true, skipped: true, reason: 'guest_mode' };
-
+      if (window.accessControl?.getCurrentRole() !== 'student') return { ok: true, skipped: true, reason: 'guest_mode' };
       const studentSession = getStudentSession();
-      if (!studentSession) return { ok: false, reason: 'session_expired' };
-      if (!window.supabaseClient) return unavailableStatus();
+      if (!studentSession) return reportGameSync({ ok: false, reason: 'session_expired' });
 
       const rawTimeSpent = resultData.timeSpentSeconds ?? resultData.time_spent_seconds;
       const parsedTimeSpent = Number(rawTimeSpent);
       const payload = {
-        p_session_token: studentSession.sessionToken,
+        p_attempt_id: window.crypto.randomUUID(),
+        p_played_at: new Date().toISOString(),
         p_game_key: String(resultData.gameKey || resultData.game_key || 'unknown'),
         p_score: Number(resultData.score) || 0,
         p_total_questions: Number(resultData.totalQuestions ?? resultData.total_questions) || 0,
         p_stars: Number(resultData.stars) || 0,
         p_time_spent_seconds: Number.isFinite(parsedTimeSpent) ? Math.max(0, Math.floor(parsedTimeSpent)) : null,
       };
+      if (Number.isSafeInteger(resultData.firstTryCorrect)) payload.p_first_try_correct = resultData.firstTryCorrect;
 
-      const result = await callRpc('math_save_game_result', payload);
-      if (result.ok) console.info('[dbService] Game result synced successfully.');
-      else logWarning('Game result remains in the local journal');
-      return result;
+      const key = PENDING_GAME_PREFIX + payload.p_attempt_id;
+      const game = { studentId: studentSession.studentId, classId: studentSession.classId, payload };
+      pendingGames.set(key, game);
+      try { window.localStorage.setItem(key, JSON.stringify(game)); } catch { /* Retry from memory in this tab. */ }
+      return await flushPendingGameResults();
     } catch (error) {
       logWarning('Game result could not be synced', error);
-      return { ok: false, error };
+      return reportGameSync({ ok: false, reason: 'save_failed' });
     }
   }
 
@@ -199,7 +264,7 @@
 
       let query = window.supabaseClient
         .from('classes')
-        .select('id, teacher_id, class_name, school_name, class_code, created_at')
+        .select('id, teacher_id, class_name, school_name, class_code, created_at, game_results!game_results_class_id_fkey(count)')
         .order('created_at', { ascending: false });
 
       if (auth.profile.role !== 'admin') {
@@ -212,7 +277,11 @@
         return { ok: false, error };
       }
 
-      return { ok: true, data: data || [] };
+      const classes = (data || []).map(({ game_results, ...classItem }) => ({
+        ...classItem,
+        gameCount: game_results?.[0]?.count ?? 0,
+      }));
+      return { ok: true, data: classes };
     } catch (error) {
       logWarning('Classes could not be loaded', error);
       return { ok: false, error };
@@ -417,9 +486,9 @@
       if (!window.supabaseClient) return unavailableStatus();
       const ownership = await getOwnedClass(classId);
       if (!ownership.ok) return ownership;
-      const { data, error } = await window.supabaseClient
+      const { data, error, count } = await window.supabaseClient
         .from('game_results')
-        .select('id, student_id, class_id, student_name, game_key, score, total_questions, stars, time_spent_seconds, played_at')
+        .select('id, student_id, class_id, student_name, game_key, score, total_questions, stars, time_spent_seconds, played_at, first_try_correct', { count: 'exact' })
         .eq('class_id', classId)
         .order('played_at', { ascending: false })
         .limit(200);
@@ -429,7 +498,7 @@
         return { ok: false, error };
       }
 
-      return { ok: true, data: data || [] };
+      return { ok: true, data: data || [], count };
     } catch (error) {
       logWarning('Class results could not be loaded', error);
       return { ok: false, error };
@@ -450,7 +519,9 @@
       const classQuery = window.supabaseClient.from('classes').select('id', { count: 'exact', head: true });
       const studentQuery = window.supabaseClient.from('students').select('id', { count: 'exact', head: true });
       const resultQuery = window.supabaseClient.from('game_results').select('id', { count: 'exact', head: true });
-      const responses = await Promise.all([teacherQuery, classQuery, studentQuery, resultQuery]);
+      const unassignedQuery = window.supabaseClient.from('game_results')
+        .select('id', { count: 'exact', head: true }).is('class_id', null);
+      const responses = await Promise.all([teacherQuery, classQuery, studentQuery, resultQuery, unassignedQuery]);
       const failedResponse = responses.find(response => response.error);
 
       if (failedResponse) {
@@ -465,6 +536,7 @@
           classes: responses[1].count || 0,
           students: responses[2].count || 0,
           games: responses[3].count || 0,
+          unassignedGames: responses[4].count || 0,
         },
       };
     } catch (error) {
@@ -473,9 +545,43 @@
     }
   }
 
+  async function getGamesBeforeClassCreation(classId, createdAt) {
+    try {
+      if (!window.supabaseClient) return unavailableStatus();
+      const auth = await getAuthenticatedContext();
+      if (!auth.ok) return auth;
+      if (auth.profile.role !== 'admin') return { ok: false, reason: 'forbidden' };
+
+      const countBefore = () => window.supabaseClient.from('game_results')
+        .select('id', { count: 'exact', head: true }).lt('played_at', createdAt);
+      const [total, unassigned, selectedClass] = await Promise.all([
+        countBefore(),
+        countBefore().is('class_id', null),
+        countBefore().eq('class_id', classId),
+      ]);
+      const failed = [total, unassigned, selectedClass].find(response => response.error);
+      if (failed) return { ok: false, error: failed.error };
+      return { ok: true, data: {
+        total: total.count, unassigned: unassigned.count, selectedClass: selectedClass.count,
+      } };
+    } catch (error) {
+      logWarning('Historical game counts could not be loaded', error);
+      return { ok: false, error };
+    }
+  }
+
+  async function getClassGameCounts() {
+    return callRpc('math_class_game_counts', {});
+  }
+
+  async function getClassAssessment(classId) {
+    return callRpc('math_class_assessment', { p_class_id: classId });
+  }
+
   window.dbService = Object.freeze({
     checkConnection,
     saveGameResult,
+    flushPendingGameResults,
     getLocalResults,
     getClassByCode,
     getStudentsForLogin,
@@ -491,5 +597,8 @@
     deleteClass,
     getClassResults,
     getAdminOverview,
+    getClassGameCounts,
+    getClassAssessment,
+    getGamesBeforeClassCreation,
   });
 })();
