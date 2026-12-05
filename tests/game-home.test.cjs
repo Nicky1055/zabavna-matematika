@@ -252,9 +252,10 @@ test('a late student PIN response cannot sign the student in after Guest', async
   assertCleared(env);
 });
 
-test('markup includes seven accessible Home buttons and a clickable site title', () => {
+test('markup includes seven game Home buttons, a teacher shortcut and a clickable site title', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  assert.equal((html.match(/data-game-home/g) || []).length, 7);
+  assert.equal((html.match(/data-game-home/g) || []).length, 8);
+  assert.match(html, /data-game-home>Към игрите<\/button>/);
   assert.match(html, /<h1><button id="siteHomeBtn"[^>]+type="button"/);
   assert.equal((html.match(/type="button" data-game-home>🏠 Начало<\/button>/g) || []).length, 7);
 });

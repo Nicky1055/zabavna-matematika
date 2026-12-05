@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Забавна математика • Начален етап</title>
-  <link rel="stylesheet" href="style.css?v=20261025-1" />
+  <link rel="stylesheet" href="style.css?v=20261205-5" />
 </head>
 <body>
   <header class="hero">
@@ -391,9 +391,9 @@
       <section id="teacher" class="panel" aria-labelledby="teacher-title">
         <div class="panel-head">
           <div>
-            <h2 id="teacher-title">🧑‍🏫 Панел за учителя</h2>
-            <p>Управлявай класовете и резултатите онлайн или използвай локалните инструменти без вход.</p>
+            <h2 id="teacher-title">Учителски панел</h2>
           </div>
+          <button class="btn btn--ghost teacher-games-button" type="button" data-game-home>Към игрите</button>
         </div>
 
         <div class="teacher-online-shell">
@@ -463,44 +463,10 @@
               <button id="teacherLogoutBtn" class="btn btn--ghost" type="button">Изход</button>
             </div>
 
-            <section id="adminOverview" class="admin-overview" aria-labelledby="admin-overview-title" hidden>
-              <div class="teacher-section-head">
-                <div>
-                  <span class="teacher-kicker">Администратор</span>
-                  <h3 id="admin-overview-title">Общ преглед</h3>
-                </div>
-              </div>
-              <div class="admin-stat-grid">
-                <div class="admin-stat"><span>Учители</span><strong id="adminTeacherCount">0</strong></div>
-                <div class="admin-stat"><span>Класове</span><strong id="adminClassCount">0</strong></div>
-                <div class="admin-stat"><span>Ученици</span><strong id="adminStudentCount">0</strong></div>
-                <div class="admin-stat"><span>Записи в дневниците</span><strong id="adminGameCount">0</strong></div>
-              </div>
-              <p id="adminUnassignedGames" class="hint" hidden></p>
-            </section>
-
-            <section class="admin-overview" aria-labelledby="class-comparison-title">
-              <div class="teacher-section-head">
-                <h3 id="class-comparison-title">Сравнение на класовете</h3>
-                <button id="refreshClassGameCountsBtn" class="btn btn--ghost" type="button">Обнови сравнението</button>
-              </div>
-              <p id="classGameCountsMessage" class="feedback" role="status"></p>
-              <div id="classGameCountsTable" class="teacher-table-wrap" hidden>
-                <table class="teacher-table">
-                  <thead><tr><th>Клас</th><th>Училище</th><th>Учебна година</th><th>Завършени игри</th><th>Стари записи</th></tr></thead>
-                  <tbody id="classGameCountsRows"></tbody>
-                </table>
-              </div>
-              <p class="hint">Старите записи включват отделни рундове и не участват в новото отчитане.</p>
-            </section>
-
             <div class="teacher-workspace">
               <section class="teacher-class-pane" aria-labelledby="teacher-classes-title">
                 <div class="teacher-section-head">
-                  <div>
-                    <span class="teacher-kicker">Моите групи</span>
-                    <h3 id="teacher-classes-title">Класове</h3>
-                  </div>
+                  <h3 id="teacher-classes-title">Моите класове</h3>
                   <button id="showCreateClassBtn" class="btn btn--secondary" type="button">+ Нов клас</button>
                 </div>
 
@@ -521,140 +487,173 @@
               <section class="teacher-detail-pane" aria-labelledby="selected-class-title">
                 <div id="classEmptyState" class="teacher-empty-state">
                   <strong>Изберете клас</strong>
-                  <span>Тук ще се появят кодът, учениците и онлайн дневникът.</span>
+                  <span>Дневникът и списъкът с ученици са достъпни от избрания клас.</span>
                 </div>
 
                 <div id="classDetail" hidden>
                   <div class="class-summary">
                     <div>
-                      <span class="teacher-kicker">Избран клас</span>
                       <h3 id="selected-class-title">Клас</h3>
                       <p id="selectedClassSchool"></p>
-                      <p id="selectedClassCreatedAt" class="hint"></p>
-                      <p id="selectedClassEarlierGames" class="hint" role="status" hidden></p>
                     </div>
-                    <div class="class-summary-actions">
-                      <div class="class-code-box">
-                        <span>Код за учениците</span>
-                        <strong id="selectedClassCode">—</strong>
-                      </div>
-                      <button id="deleteClassBtn" class="btn teacher-danger-button" type="button">Изтрий класа</button>
+                    <div class="class-code-box">
+                      <span>Код за учениците</span>
+                      <strong id="selectedClassCode">—</strong>
                     </div>
-                  </div>
-
-                  <div class="teacher-section-head teacher-section-head--students">
-                    <div>
-                      <span class="teacher-kicker">Списък</span>
-                      <h3>Ученици</h3>
-                    </div>
-                    <button id="showAddStudentBtn" class="btn btn--secondary" type="button">+ Добави ученик</button>
-                  </div>
-
-                  <form id="addStudentForm" class="teacher-inline-form teacher-inline-form--student" novalidate hidden>
-                    <div class="teacher-field">
-                      <label for="newStudentNumber">Номер в класа</label>
-                      <input id="newStudentNumber" type="number" inputmode="numeric" min="1" step="1" placeholder="Напр. 1" required />
-                    </div>
-                    <div class="teacher-field">
-                      <label for="newStudentName">Име на ученика</label>
-                      <input id="newStudentName" type="text" placeholder="Напр. Алекс" required />
-                    </div>
-                    <div class="teacher-field">
-                      <label for="newStudentPin">ПИН код<span class="teacher-pin-caption">(4 цифри)</span></label>
-                      <div class="teacher-pin-input">
-                        <input id="newStudentPin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" placeholder="••••" required />
-                        <button id="showStudentPinBtn" class="teacher-pin-reveal" type="button" aria-label="Задръж, за да видиш ПИН кода" aria-pressed="false" title="Задръж, за да видиш ПИН кода">👁</button>
-                      </div>
-                    </div>
-                    <div class="teacher-form-actions">
-                      <button class="btn" type="submit">Добави</button>
-                      <button id="cancelAddStudentBtn" class="btn btn--ghost" type="button">Отказ</button>
-                    </div>
-                  </form>
-                  <p id="studentFormMessage" class="feedback" aria-live="polite"></p>
-                  <form id="changeStudentPinForm" class="teacher-inline-form teacher-inline-form--pin" novalidate hidden>
-                    <strong id="changeStudentPinName"></strong>
-                    <div class="teacher-field">
-                      <label for="changedStudentPin">Нов ПИН код (4 цифри)</label>
-                      <input id="changedStudentPin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4}" minlength="4" maxlength="4" required />
-                    </div>
-                    <div class="teacher-form-actions">
-                      <button class="btn" type="submit">Запази ПИН</button>
-                      <button id="cancelChangeStudentPinBtn" class="btn btn--ghost" type="button">Отказ</button>
-                    </div>
-                    <p id="changeStudentPinMessage" class="feedback" role="status" aria-live="polite"></p>
-                  </form>
-
-                  <div class="teacher-table-wrap">
-                    <table class="teacher-table">
-                      <thead><tr><th>№</th><th>Име</th><th class="teacher-action-column">Действие</th></tr></thead>
-                      <tbody id="classStudentRows"></tbody>
-                    </table>
-                    <p id="studentEmptyState" class="teacher-empty-row">Все още няма добавени ученици.</p>
                   </div>
 
                   <div class="online-journal-head">
-                    <div>
-                      <span class="teacher-kicker">Резултати</span>
-                      <h3>Онлайн дневник</h3>
-                    </div>
+                    <h3>Онлайн дневник</h3>
                     <button id="loadOnlineJournalBtn" class="btn" type="button">Отвори дневника</button>
                   </div>
                   <p id="onlineJournalMessage" class="feedback" role="status" aria-live="polite" aria-atomic="true"></p>
                   <p id="onlineJournalUpdatedAt" class="hint" hidden></p>
                   <div id="onlineJournal" class="online-journal" hidden>
                     <h4>Справка по ученици</h4>
-                    <p class="hint">Обхваща всички игри с ново отчитане. Процентът е за задачите, решени от първи опит без показана подсказка. Използвайте справката като ориентир за напредъка.</p>
+                    <p class="hint">Процентът показва задачите, решени от първи опит без подсказка. Справката обхваща всички игри с ново отчитане.</p>
                     <p id="classAssessmentMessage" class="feedback" role="status"></p>
                     <div id="classAssessmentTable" class="teacher-table-wrap" hidden>
-                      <table class="teacher-table">
+                      <table class="teacher-table teacher-table--assessment">
                         <thead><tr><th>Ученик</th><th>Игри</th><th>Верни общо</th><th>От първи опит</th></tr></thead>
                         <tbody id="classAssessmentRows"></tbody>
                       </table>
                     </div>
-                    <p class="hint">Подробният дневник показва последните 200 записа.</p>
-                    <div class="teacher-table-wrap">
-                      <table class="teacher-table teacher-table--journal">
-                        <thead><tr><th>Дата</th><th>Ученик</th><th>Игра</th><th>Резултат</th><th>От първи опит</th><th>Звезди</th><th>Време</th></tr></thead>
-                        <tbody id="onlineJournalRows"></tbody>
-                      </table>
-                      <p id="onlineJournalEmpty" class="teacher-empty-row">Все още няма онлайн резултати за този клас.</p>
-                    </div>
+                    <details id="journalDetails" class="teacher-disclosure">
+                      <summary>Последни 200 записа</summary>
+                      <div class="teacher-disclosure-body">
+                        <div class="teacher-table-wrap">
+                          <table class="teacher-table teacher-table--journal">
+                            <thead><tr><th>Дата</th><th>Ученик</th><th>Игра</th><th>Резултат</th><th>От първи опит</th><th>Звезди</th><th>Време</th></tr></thead>
+                            <tbody id="onlineJournalRows"></tbody>
+                          </table>
+                          <p id="onlineJournalEmpty" class="teacher-empty-row">Все още няма онлайн резултати за този клас.</p>
+                        </div>
+                      </div>
+                    </details>
                   </div>
+
+                  <p id="studentFormMessage" class="feedback" aria-live="polite"></p>
+                  <details id="classRoster" class="teacher-disclosure">
+                    <summary>Ученици</summary>
+                    <div class="teacher-disclosure-body">
+                      <button id="showAddStudentBtn" class="btn btn--secondary" type="button">+ Добави ученик</button>
+
+                      <form id="addStudentForm" class="teacher-inline-form teacher-inline-form--student" novalidate hidden>
+                        <div class="teacher-field">
+                          <label for="newStudentNumber">Номер в класа</label>
+                          <input id="newStudentNumber" type="number" inputmode="numeric" min="1" step="1" placeholder="Напр. 1" required />
+                        </div>
+                        <div class="teacher-field">
+                          <label for="newStudentName">Име на ученика</label>
+                          <input id="newStudentName" type="text" placeholder="Напр. Алекс" required />
+                        </div>
+                        <div class="teacher-field">
+                          <label for="newStudentPin">ПИН код<span class="teacher-pin-caption">(4 цифри)</span></label>
+                          <div class="teacher-pin-input">
+                            <input id="newStudentPin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" placeholder="••••" required />
+                            <button id="showStudentPinBtn" class="teacher-pin-reveal" type="button" aria-label="Задръж, за да видиш ПИН кода" aria-pressed="false" title="Задръж, за да видиш ПИН кода">👁</button>
+                          </div>
+                        </div>
+                        <div class="teacher-form-actions">
+                          <button class="btn" type="submit">Добави</button>
+                          <button id="cancelAddStudentBtn" class="btn btn--ghost" type="button">Отказ</button>
+                        </div>
+                      </form>
+                      <form id="changeStudentPinForm" class="teacher-inline-form teacher-inline-form--pin" novalidate hidden>
+                        <strong id="changeStudentPinName"></strong>
+                        <div class="teacher-field">
+                          <label for="changedStudentPin">Нов ПИН код (4 цифри)</label>
+                          <input id="changedStudentPin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4}" minlength="4" maxlength="4" required />
+                        </div>
+                        <div class="teacher-form-actions">
+                          <button class="btn" type="submit">Запази ПИН</button>
+                          <button id="cancelChangeStudentPinBtn" class="btn btn--ghost" type="button">Отказ</button>
+                        </div>
+                        <p id="changeStudentPinMessage" class="feedback" role="status" aria-live="polite"></p>
+                      </form>
+
+                      <div class="teacher-table-wrap">
+                        <table class="teacher-table">
+                          <thead><tr><th>№</th><th>Име</th><th class="teacher-action-column">Действие</th></tr></thead>
+                          <tbody id="classStudentRows"></tbody>
+                        </table>
+                        <p id="studentEmptyState" class="teacher-empty-row">Все още няма добавени ученици.</p>
+                      </div>
+
+                    </div>
+                  </details>
+                  <details id="classSettings" class="teacher-disclosure">
+                    <summary>Настройки на класа</summary>
+                    <div class="teacher-disclosure-body">
+                      <p id="selectedClassCreatedAt" class="hint"></p>
+                      <p id="selectedClassEarlierGames" class="hint" role="status" hidden></p>
+                      <button id="deleteClassBtn" class="btn teacher-danger-button" type="button">Изтрий класа</button>
+                    </div>
+                  </details>
                 </div>
               </section>
             </div>
+
+            <details id="classComparison" class="teacher-disclosure teacher-dashboard-section">
+              <summary>Сравнение на класовете</summary>
+              <div class="teacher-disclosure-body">
+                <button id="refreshClassGameCountsBtn" class="btn btn--ghost" type="button">Обнови сравнението</button>
+                <p id="classGameCountsMessage" class="feedback" role="status"></p>
+                <div id="classGameCountsTable" class="teacher-table-wrap" hidden>
+                  <table class="teacher-table teacher-table--comparison">
+                    <thead><tr><th>Клас</th><th>Училище</th><th>Учебна година</th><th>Завършени игри</th><th>Стари записи</th></tr></thead>
+                    <tbody id="classGameCountsRows"></tbody>
+                  </table>
+                </div>
+                <p class="hint">Старите записи включват отделни рундове и се показват отделно.</p>
+              </div>
+            </details>
+
+            <details id="adminOverview" class="teacher-disclosure teacher-dashboard-section" hidden>
+              <summary>Административна справка</summary>
+              <div class="teacher-disclosure-body">
+                <div class="admin-stat-grid">
+                  <div class="admin-stat"><span>Профили с роля „Учител“</span><strong id="adminTeacherCount">—</strong></div>
+                  <div class="admin-stat"><span>Всички класове</span><strong id="adminClassCount">—</strong></div>
+                  <div class="admin-stat"><span>Ученици</span><strong id="adminStudentCount">—</strong></div>
+                  <div class="admin-stat"><span>Записи в дневниците</span><strong id="adminGameCount">—</strong></div>
+                </div>
+                <p class="hint">Броят на учителските профили обхваща само ролята „Учител“. Справката за класовете обхваща всички класове в сайта.</p>
+                <p id="adminUnassignedGames" class="hint" hidden></p>
+              </div>
+            </details>
           </section>
         </div>
 
-        <div class="teacher-tools-divider"><span>Локални инструменти без вход</span></div>
-        <div class="teacher-grid">
-          <div class="game-card">
-            <h3>Генератор на задачи</h3>
-            <label>Брой задачи
-              <select id="teacherCount">
-                <option>6</option>
-                <option selected>10</option>
-                <option>12</option>
-                <option>15</option>
-              </select>
-            </label>
-            <label>Действие
-              <select id="teacherOperation">
-                <option value="mixed">Смесено</option>
-                <option value="mul">Само умножение</option>
-                <option value="div">Само деление</option>
-              </select>
-            </label>
-            <button class="btn" id="generateTeacherSetBtn">Създай упражнение</button>
-            <button class="btn btn--ghost" id="copyTeacherSetBtn">Копирай задачите</button>
+        <details class="teacher-disclosure teacher-tools">
+          <summary>Генератор на задачи</summary>
+          <div class="teacher-disclosure-body teacher-grid">
+            <div class="game-card">
+              <label>Брой задачи
+                <select id="teacherCount">
+                  <option>6</option>
+                  <option selected>10</option>
+                  <option>12</option>
+                  <option>15</option>
+                </select>
+              </label>
+              <label>Действие
+                <select id="teacherOperation">
+                  <option value="mixed">Смесено</option>
+                  <option value="mul">Само умножение</option>
+                  <option value="div">Само деление</option>
+                </select>
+              </label>
+              <button class="btn" id="generateTeacherSetBtn">Създай упражнение</button>
+              <button class="btn btn--ghost" id="copyTeacherSetBtn">Копирай задачите</button>
+            </div>
+            <div class="game-card">
+              <h3>Задачи</h3>
+              <ol id="teacherTaskList" class="task-list"></ol>
+              <p class="hint">Учениците могат да решават задачите в „Бърза тренировка“, а този списък е удобен за диктовка, работа по двойки или проектор.</p>
+            </div>
           </div>
-          <div class="game-card">
-            <h3>Задачи</h3>
-            <ol id="teacherTaskList" class="task-list"></ol>
-            <p class="hint">Учениците могат да решават задачите в „Бърза тренировка“, а този списък е удобен за диктовка, работа по двойки или проектор.</p>
-          </div>
-        </div>
+        </details>
       </section>
 
       <section id="deviceResults" class="panel" aria-labelledby="device-results-title" hidden>
@@ -682,7 +681,7 @@
   <script defer src="auth-service.js?v=20260921-1"></script>
   <script defer src="db-service.js?v=20261205-4"></script>
   <script defer src="app.js?v=20261205-4"></script>
-  <script defer src="teacher-panel.js?v=20261205-4"></script>
+  <script defer src="teacher-panel.js?v=20261205-5"></script>
   <script defer src="access-control.js?v=20261205-3"></script>
 </body>
 </html>

@@ -260,6 +260,7 @@ test('school is read-only for teachers, not administrators', async () => {
 test('reopening the teacher panel restores its data after a failed sign-out', async () => {
   const env = await environment(profile, null, { dbService: {
     async getTeacherClasses() { return { ok: true, data: [classA] }; },
+    async getStudentsByClass() { return { ok: true, data: [] }; },
   } });
   env.failLogout();
   await env.window.accessControl.switchToGuest();
@@ -267,5 +268,8 @@ test('reopening the teacher panel restores its data after a failed sign-out', as
   await env.node('teacherAccessBtn').click();
   await tick();
   assert.equal(env.node('teacherProfileName').textContent, profile.full_name);
-  assert.match(env.node('teacherClassList').innerHTML, /MAT-AAAAAA/);
+  assert.match(env.node('teacherClassList').innerHTML, /data-class-id="class-a"/);
+  assert.doesNotMatch(env.node('teacherClassList').innerHTML, /MAT-AAAAAA/);
+  await chooseClass(env, classA.id);
+  assert.equal(env.node('selectedClassCode').textContent, classA.class_code);
 });

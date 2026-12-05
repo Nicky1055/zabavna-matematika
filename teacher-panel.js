@@ -180,6 +180,9 @@
     element('classEmptyState').hidden = false;
     element('onlineJournal').hidden = true;
     element('adminOverview').hidden = true;
+    ['classRoster', 'classSettings', 'journalDetails', 'classComparison', 'adminOverview'].forEach(id => {
+      element(id).open = false;
+    });
     setButtonBusy(element('loadOnlineJournalBtn'), false);
     ['classFormMessage', 'studentFormMessage', 'onlineJournalMessage'].forEach(id => setMessage(id, ''));
   }
@@ -213,6 +216,7 @@
     element('teacherProfileName').textContent = profile.full_name || 'Учител';
     element('teacherProfileSchool').textContent = profile.school_name || 'Без посочено училище';
     element('teacherRoleBadge').textContent = profile.role === 'admin' ? 'Администратор' : 'Учител';
+    element('teacher-classes-title').textContent = profile.role === 'admin' ? 'Всички класове' : 'Моите класове';
     element('newClassSchool').value = profile.school_name || '';
     element('newClassSchool').readOnly = profile.role !== 'admin';
     element('adminOverview').hidden = profile.role !== 'admin';
@@ -276,12 +280,11 @@
     list.innerHTML = panelState.classes.map(classItem => {
       const active = panelState.selectedClass && panelState.selectedClass.id === classItem.id;
       return [
-        `<button class="teacher-class-button${active ? ' active' : ''}" type="button" data-class-id="${escapeText(classItem.id)}">`,
+        `<button class="teacher-class-button${active ? ' active' : ''}" type="button" data-class-id="${escapeText(classItem.id)}" aria-pressed="${Boolean(active)}">`,
         '<span>',
         `<strong>${escapeText(classItem.class_name)}</strong><small>${escapeText(classItem.school_name)}</small>`,
         `<small>Записи в дневника: ${escapeText(classItem.gameCount ?? '—')}</small>`,
         '</span>',
-        `<em>${escapeText(classItem.class_code)}</em>`,
         '</button>',
       ].join('');
     }).join('');
@@ -379,6 +382,9 @@
     element('selectedClassCreatedAt').textContent = `Създаден на: ${formatPlayedAt(selected.created_at)}`;
     element('selectedClassCode').textContent = selected.class_code;
     element('onlineJournal').hidden = true;
+    ['classRoster', 'classSettings', 'journalDetails'].forEach(id => {
+      element(id).open = false;
+    });
     element('loadOnlineJournalBtn').textContent = 'Отвори дневника';
     element('addStudentForm').hidden = true;
     setMessage('studentFormMessage', '');
@@ -706,7 +712,9 @@
 
     element('teacherClassList').addEventListener('click', event => {
       const button = event.target.closest('[data-class-id]');
-      if (button) void selectClass(button.dataset.classId);
+      if (!button) return;
+      void selectClass(button.dataset.classId);
+      element('loadOnlineJournalBtn').focus();
     });
 
     element('showAddStudentBtn').addEventListener('click', () => {
