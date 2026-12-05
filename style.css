@@ -433,6 +433,10 @@ h1 { margin: 0; font-size: clamp(2rem, 5vw, 4rem); line-height: 1; }
   font-size: 1.45rem;
   color: #3b2f86;
 }
+.access-mode-teacher .layout:has(#teacher.active) { grid-template-columns: minmax(0, 1fr); }
+.access-mode-teacher .layout:has(#teacher.active) > .side-card { display: none; }
+body.access-mode-teacher:has(#teacher.active) .hero :is(.eyebrow, h1, .subtitle) { display: none; }
+body:not(.access-mode-teacher) .teacher-games-button { display: none; }
 
 .mode-card {
   display: grid;
@@ -1847,16 +1851,10 @@ fieldset label, .game-card label { display: block; margin: 8px 0; }
   font-size: .84rem;
   font-weight: 950;
 }
-.admin-overview {
-  padding: 22px 24px;
-  border-bottom: 1px solid #e7e2f7;
-  background: #fff9e8;
-}
 .admin-stat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-  margin-top: 14px;
 }
 .admin-stat {
   display: grid;
@@ -1874,8 +1872,8 @@ fieldset label, .game-card label { display: block; margin: 8px 0; }
 .admin-stat strong { font-size: 1.7rem; color: #3b2f86; }
 .teacher-workspace {
   display: grid;
-  grid-template-columns: minmax(250px, .75fr) minmax(0, 1.4fr);
-  min-height: 460px;
+  grid-template-columns: minmax(210px, 250px) minmax(0, 1fr);
+  min-height: 280px;
 }
 .teacher-class-pane, .teacher-detail-pane { min-width: 0; padding: 22px; }
 .teacher-class-pane {
@@ -1888,7 +1886,6 @@ fieldset label, .game-card label { display: block; margin: 8px 0; }
   align-items: center;
   gap: 14px;
 }
-.teacher-section-head--students { margin-top: 24px; }
 .teacher-inline-form {
   margin: 16px 0 10px;
   padding: 16px;
@@ -1925,13 +1922,6 @@ fieldset label, .game-card label { display: block; margin: 8px 0; }
 .teacher-class-button span { min-width: 0; }
 .teacher-class-button strong, .teacher-class-button small { display: block; overflow-wrap: anywhere; }
 .teacher-class-button small { margin-top: 3px; color: var(--muted); }
-.teacher-class-button em {
-  flex: 0 0 auto;
-  color: #563bd7;
-  font-size: .8rem;
-  font-style: normal;
-  font-weight: 950;
-}
 .teacher-class-button:hover { border-color: #9d8cff; }
 .teacher-class-button.active {
   border-color: #7257ff;
@@ -1942,7 +1932,7 @@ fieldset label, .game-card label { display: block; margin: 8px 0; }
   display: grid;
   place-content: center;
   gap: 7px;
-  min-height: 260px;
+  min-height: 170px;
   padding: 22px;
   color: var(--muted);
   text-align: center;
@@ -1968,12 +1958,6 @@ fieldset label, .game-card label { display: block; margin: 8px 0; }
 .class-code-box span, .class-code-box strong { display: block; }
 .class-code-box span { color: #755000; font-size: .78rem; font-weight: 850; }
 .class-code-box strong { margin-top: 4px; color: #3b2f86; font-size: 1.15rem; }
-.class-summary-actions {
-  display: grid;
-  justify-items: stretch;
-  gap: 8px;
-  flex: 0 0 auto;
-}
 .teacher-danger-button, .teacher-delete-button {
   border: 2px solid #f3a7a7;
   background: #fff1f1;
@@ -2087,6 +2071,7 @@ fieldset label, .game-card label { display: block; margin: 8px 0; }
   background: #fff;
 }
 .teacher-table--journal { min-width: 720px; }
+.teacher-table--comparison { min-width: 620px; }
 .teacher-table th, .teacher-table td {
   padding: 12px 13px;
   border-bottom: 1px solid #eeeaf8;
@@ -2106,24 +2091,33 @@ fieldset label, .game-card label { display: block; margin: 8px 0; }
   text-align: center;
 }
 .online-journal-head {
-  margin-top: 26px;
-  padding-top: 20px;
-  border-top: 1px solid #e7e2f7;
+  margin-top: 16px;
 }
 .online-journal { margin-top: 6px; }
-.teacher-tools-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 28px 0 20px;
+.teacher-disclosure {
+  margin-top: 12px;
+  border: 1px solid #e7e2f7;
+  border-radius: 12px;
+  background: #fff;
+}
+.teacher-disclosure > summary {
+  padding: 12px 14px;
   color: #3b2f86;
-  font-weight: 950;
+  font-weight: 800;
+  cursor: pointer;
 }
-.teacher-tools-divider::before, .teacher-tools-divider::after {
-  content: "";
-  flex: 1;
-  border-top: 2px solid #d8d0ff;
+.teacher-disclosure > summary:hover { background: #f5f2ff; border-radius: 11px; }
+.teacher-disclosure > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.teacher-disclosure-body { padding: 4px 14px 14px; }
+.teacher-dashboard-section {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid #e7e2f7;
+  border-radius: 0;
 }
+.teacher-dashboard-section > summary, .teacher-dashboard-section > .teacher-disclosure-body { padding-inline: 22px; }
+.teacher-tools { margin-top: 16px; }
+#teacher .feedback:empty { margin: 0; min-height: 0; }
 .footer {
   max-width: 1150px;
   margin: 0 auto 28px;
@@ -2156,12 +2150,12 @@ fieldset label, .game-card label { display: block; margin: 8px 0; }
 
 @media (max-width: 520px) {
   .teacher-workspace { grid-template-columns: minmax(0, 1fr); }
-  .teacher-table:not(.teacher-table--journal) { min-width: 0; table-layout: fixed; }
-  .teacher-table:not(.teacher-table--journal) th,
-  .teacher-table:not(.teacher-table--journal) td { padding: 10px 6px; }
-  .teacher-table:not(.teacher-table--journal) th:first-child { width: 30px; }
-  .teacher-table:not(.teacher-table--journal) .teacher-action-column { width: 116px; }
-  .teacher-table:not(.teacher-table--journal) td:nth-child(2) { overflow-wrap: anywhere; }
+  .teacher-table:has(.teacher-action-column) { min-width: 0; table-layout: fixed; }
+  .teacher-table:has(.teacher-action-column) :is(th, td), .teacher-table--assessment :is(th, td) { padding: 10px 6px; }
+  .teacher-table:has(.teacher-action-column) th:first-child { width: 30px; }
+  .teacher-table .teacher-action-column { width: 116px; }
+  .teacher-table:has(.teacher-action-column) td:nth-child(2) { overflow-wrap: anywhere; }
+  .teacher-table--assessment { min-width: 310px; }
   .hero { padding: 28px 16px; }
   .access-role-nav, .student-choice-list { grid-template-columns: 1fr; }
   .access-role-button { min-height: 58px; }
@@ -2187,7 +2181,6 @@ fieldset label, .game-card label { display: block; margin: 8px 0; }
   .teacher-profile-bar .btn, .teacher-section-head .btn, .online-journal-head .btn { width: 100%; }
   .admin-stat-grid { grid-template-columns: 1fr; }
   .class-code-box { width: 100%; }
-  .class-summary-actions { width: 100%; }
 }
 
 body.wallpaper-space { --wallpaper-image: url("assets/wallpapers/space.png"); }

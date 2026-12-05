@@ -1,31 +1,17 @@
-# Teacher isolation
+# Supabase
 
-## Deployment status: database applied, website not published
-
-Applied to project nzbsbofuvdiyooqljlvv on 2026-08-31.
-First executed the migration and 58 database assertions inside a ROLLBACK-only
-transaction. Then repeated the assertions, rolled back the synthetic fixtures
-to a savepoint, and committed only the migration.
-
-The final counts remain 1 profile, 1 class, 9 students and 4 game results.
-All 9 existing PINs were hashed. No synthetic auth users remain.
-No real user was promoted, deleted or given a new password.
-
-The browser website changes remain on feature/supabase-foundation. They have
-NOT been merged into main or published to GitHub Pages. Deploy the updated
-auth-service.js, db-service.js, access-control.js, teacher-panel.js and index.html
-together. Older clients cannot use the removed direct student-table login or
-direct result insertion. Students must sign in again after updating the website.
+The public site is deployed from `main` through Netlify. The dated SQL files in
+this directory are the migration sequence. Use `archive/` at the repository
+root for past deployment notes and audit reports.
 
 ## Files
 
 - security-audit.sql: read-only metadata audit; no student names or PIN values.
-- audit-before-20260831.json: previous schema, policies, grants and functions.
 - 20260831_teacher_isolation.sql: reviewed migration; run in a transaction.
+- 20261025_unique_class_pins.sql: enforces class-specific PIN uniqueness on new and updated PINs.
 - teacher-isolation-tests.sql: synthetic database fixtures and 58 assertions.
   NEVER run this file with an unqualified COMMIT; always roll back its fixtures.
-- security-test-report-20260831.json: successful rollback-test report.
-- deployment-report-20260831.json: successful deployment and unchanged row counts.
+- student-pin-tests.sql: synthetic PIN test fixtures, enclosed in BEGIN/ROLLBACK.
 
 ## Class comparison and result delivery
 
@@ -79,8 +65,8 @@ Four-digit PINs are verified on the server, stored as bcrypt hashes (cost 10),
 and never readable through the browser API, including by teachers.
 Five failed PIN attempts lock that pupil's login for 15 minutes. This limits
 guessing, but also means a person knowing the class code could temporarily lock
-a pupil out. A trusted administrator can reset the counter or the teacher can
-set a new PIN through authorized database operations; there is no reset UI yet.
+a pupil out. The teacher can set a new PIN from the pupil list. A successful PIN
+change revokes the existing student sessions and clears the login lockout.
 
 A successful login issues a random 256-bit bearer token valid for 12 hours.
 Only its SHA-256 hash is stored in math_private.student_sessions. This private
@@ -105,15 +91,13 @@ They are database-policy tests, not password-based browser logins.
 They cover own/cross-class CRUD, profile privilege escalation, anonymous reads,
 PIN hashing/guessing, token expiry/revocation and all seven result keys.
 
-The 63 Node tests cover UI ownership guards, stale responses after logout/class
+The Node tests cover UI ownership guards, stale responses after logout/class
 changes, session restoration, all seven Home flows, timers/audio cleanup,
 local journal preservation and the restricted RPC contract. Run:
 
-    node --test tests/teacher-ownership.test.cjs tests/student-session.test.cjs tests/teacher-logout.test.cjs tests/game-home.test.cjs
+    node --test tests/*.test.cjs
 
 These Node tests use fakes and do not replace the SQL checks.
-Local file navigation was blocked by the browser's security policy, so no
-end-to-end browser test of a real teacher login was claimed.
 
 ## Recovery
 
