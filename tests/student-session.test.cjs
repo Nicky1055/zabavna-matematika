@@ -3,19 +3,27 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { randomUUID } = require('node:crypto');
 const { environment, tick } = require('./access-navigation.cjs');
 const source = fs.readFileSync(path.join(__dirname, '..', 'db-service.js'), 'utf8');
 const session = {
   studentId: 'pupil', classId: 'class', studentName: 'Test pupil', className: 'Test class',
   classCode: 'MAT-123456', sessionToken: 'a'.repeat(64), expiresAt: '2099-01-01T00:00:00Z',
 };
-function service(role = 'student', savedSession = session, response = { data: { ok: true } }) {
+function service(role = 'student', savedSession = session, response = { data: { ok: true } }, saved = {}) {
   const calls = [];
   const warnings = [];
-  const local = { mathLog: '[{"score":3}]', mathStudentSession: JSON.stringify(savedSession) };
+  const local = { mathLog: '[{"score":3}]', ...saved, mathStudentSession: JSON.stringify(savedSession) };
   const window = {
-    localStorage: { getItem: key => local[key] || null },
-    accessControl: { getCurrentRole: () => role },
+    crypto: { randomUUID },
+    localStorage: {
+      get length() { return Object.keys(local).length; },
+      key: index => Object.keys(local)[index] ?? null,
+      getItem: key => local[key] || null,
+      setItem: (key, value) => { local[key] = value; },
+      removeItem: key => { delete local[key]; },
+    },
+    accessControl: { getCurrentRole: () => role, getStudentSession: () => savedSession },
     supabaseClient: {
       from() { throw Error('Student flow must not use direct table access'); },
       async rpc(name, args) {
@@ -54,8 +62,11 @@ for (const gameKey of ['training', 'bingo', 'families', 'robot', 'treasure', 'se
     const env = service('student', { ...session, studentId: 'forged', classId: 'forged', studentName: 'forged' });
     const result = await env.db.saveGameResult({ gameKey, score: 3, totalQuestions: 5, stars: 2, timeSpentSeconds: 12.8 });
     assert.equal(result.ok, true);
-    assert.equal(env.calls[0].name, 'math_save_game_result');
-    assert.deepEqual(JSON.parse(JSON.stringify(env.calls[0].args)), {
+    assert.equal(env.calls[0].name, 'math_save_game_result_v2');
+    const { p_attempt_id, p_played_at, ...args } = env.calls[0].args;
+    assert.match(p_attempt_id, /^[0-9a-f-]{36}$/);
+    assert.ok(Number.isFinite(Date.parse(p_played_at)));
+    assert.deepEqual(JSON.parse(JSON.stringify(args)), {
       p_session_token: session.sessionToken, p_game_key: gameKey, p_score: 3,
       p_total_questions: 5, p_stars: 2, p_time_spent_seconds: 12,
     });
@@ -83,6 +94,39 @@ test('network errors preserve mathLog and do not leak tokens into diagnostics', 
     assert.equal(env.local.mathLog, '[{"score":3}]');
     assert.equal(env.warnings.some(m => m.includes(session.sessionToken)), false);
   }
+});
+
+test('a failed result retries with the original ID and time only for the same pupil and class', async () => {
+  const offline = service('student', session, new Error('offline'));
+  const result = await offline.db.saveGameResult({ gameKey: 'bingo', score: 0, totalQuestions: 1, stars: 2 });
+  assert.equal(result.pending, true);
+  const key = Object.keys(offline.local).find(value => value.startsWith('mathPendingGame:'));
+  assert.ok(key);
+  assert.equal(offline.local[key].includes(session.sessionToken), false);
+
+  for (const otherSession of [{ ...session, studentId: 'other' }, { ...session, classId: 'other' }]) {
+    const other = service('student', otherSession, undefined, offline.local);
+    await other.db.flushPendingGameResults();
+    assert.equal(other.calls.length, 0);
+    assert.ok(other.local[key]);
+  }
+
+  const reconnected = service('student', { ...session, sessionToken: 'b'.repeat(64) }, undefined, offline.local);
+  await Promise.all([reconnected.db.flushPendingGameResults(), reconnected.db.flushPendingGameResults()]);
+  assert.equal(reconnected.calls.length, 1);
+  assert.equal(reconnected.calls[0].args.p_attempt_id, offline.calls[0].args.p_attempt_id);
+  assert.equal(reconnected.calls[0].args.p_played_at, offline.calls[0].args.p_played_at);
+  assert.equal(reconnected.calls[0].args.p_session_token, 'b'.repeat(64));
+  assert.equal(reconnected.local[key], undefined);
+});
+
+test('a completed game sends the measured first-try count with the secure student session', async () => {
+  const { db, calls } = service();
+  await db.saveGameResult({ gameKey: 'robot', score: 4, totalQuestions: 5, firstTryCorrect: 3 });
+  assert.equal(calls[0].name, 'math_save_game_result_v3');
+  assert.equal(calls[0].args.p_first_try_correct, 3);
+  assert.equal(calls[0].args.p_total_questions, 5);
+  assert.equal(calls[0].args.p_session_token, session.sessionToken);
 });
 test('old identity-only browser sessions are discarded on reload', async () => {
   const env = await environment(null, { studentId: 'old', classId: 'old', studentName: 'Old', className: 'Old' }, { legacyStudent: true });

@@ -55,6 +55,39 @@ const games = {
   balloons: 'startBalloons()',
 };
 
+test('robot saves one game after five rounds and ignores a repeated answer', async () => {
+  const env = await setup();
+  env.run(`newRobot();
+    state.robot.truthful = true;
+    answerRobot(false);
+    answerRobot(false);`);
+  assert.equal(env.run('state.robot.rounds'), 1);
+  assert.equal(JSON.parse(env.local.mathLog).length, 0);
+  env.time.advance(1500);
+  for (let round = 0; round < 4; round++) {
+    env.run('state.robot.truthful = true; answerRobot(true); answerRobot(true);');
+    if (round < 3) env.time.advance(4800);
+  }
+  const results = JSON.parse(env.local.mathLog);
+  assert.equal(results.length, 1);
+  assert.equal(results[0].score, 4);
+  assert.equal(results[0].total, 5);
+  assert.equal(env.run('state.robot.firstTry'), 4);
+});
+
+test('training tracks answers after a hint or a mistake separately from first-try answers', async () => {
+  const env = await setup();
+  env.run('initEvents(); startTraining(); state.training.tasks = [{text:"2 × 3", answer:6}, {text:"2 × 4", answer:8}, {text:"2 × 5", answer:10}]; renderTraining();');
+  await env.node('showHintBtn').click();
+  env.run('$("trainingAnswer").value = "6"; checkTraining();');
+  env.time.advance(1100);
+  env.run('$("trainingAnswer").value = "9"; checkTraining(); $("trainingAnswer").value = "8"; checkTraining();');
+  env.time.advance(1100);
+  env.run('$("trainingAnswer").value = "10"; checkTraining();');
+  assert.equal(env.run('state.training.firstTry'), 1);
+  assert.equal(JSON.parse(env.local.mathLog)[0].score, 3);
+});
+
 function assertCleared(env) {
   assert.deepEqual(env.active(), ['welcome']);
   assert.equal(env.run('state.timerRunning'), false);

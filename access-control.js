@@ -537,6 +537,7 @@
 
   window.accessControl = Object.freeze({
     getCurrentRole: currentRole,
+    getStudentSession: () => accessState.studentSession,
     canViewDeviceResults,
     switchToGuest,
   });

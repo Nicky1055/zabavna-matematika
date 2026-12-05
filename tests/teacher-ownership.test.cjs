@@ -15,9 +15,14 @@ const studentB = { id: 'student-b', class_id: classB.id, student_number: 1, disp
 // This intentionally permissive fake checks client guards, not database RLS.
 function serviceEnvironment(teacher = teacherA) {
   const rows = {
-    classes: [classA, classB], students: [studentA, studentB],
+    classes: [classA, classB, { ...classA, id: 'class-empty', teacher_id: teacherB.id }],
+    students: [studentA, studentB],
     profiles: [teacherA, teacherB],
-    game_results: [{ id: 'result-a', class_id: classA.id }, { id: 'result-b', class_id: classB.id }],
+    game_results: [
+      { id: 'result-a', class_id: classA.id, played_at: '2026-09-01' },
+      { id: 'result-b', class_id: classB.id, played_at: '2026-09-03' },
+      { id: 'unassigned', class_id: null, played_at: '2026-09-02' },
+    ],
   };
   const writes = [];
   const reads = [];
@@ -27,14 +32,24 @@ function serviceEnvironment(teacher = teacherA) {
       let operation = 'read';
       let payload;
       let single = false;
+      let columns;
+      let before;
       const query = {
-        select() { return query; }, order() { return query; }, limit() { return query; },
+        select(value) { columns = value; return query; }, order() { return query; }, limit() { return query; },
         eq(key, value) { filters.push([key, value]); return query; },
+        is(key, value) { return query.eq(key, value); },
+        lt(key, value) { before = [key, value]; return query; },
         maybeSingle() { single = true; return query; }, single() { single = true; return query; },
         insert(value) { operation = 'insert'; payload = value; return query; },
         delete() { operation = 'delete'; return query; },
         then(resolve, reject) {
-          const data = rows[table].filter(row => filters.every(([key, value]) => row[key] === value));
+          let data = rows[table].filter(row => filters.every(([key, value]) => row[key] === value));
+          if (before) data = data.filter(row => row[before[0]] < before[1]);
+          if (table === 'classes' && columns?.includes('game_results!game_results_class_id_fkey(count)')) {
+            data = data.map(row => ({ ...row, game_results: [{
+              count: rows.game_results.filter(result => result.class_id === row.id).length,
+            }] }));
+          }
           if (operation !== 'read') writes.push({ table, operation, payload, ids: data.map(row => row.id) });
           else reads.push({ table, filters });
           return Promise.resolve({
@@ -61,12 +76,31 @@ function serviceEnvironment(teacher = teacherA) {
 }
 
 test('two teachers in the same school each list only their own classes', async () => {
-  for (const [teacher, expected] of [[teacherA, classA], [teacherB, classB]]) {
+  for (const [teacher, expected] of [[teacherA, [classA.id]], [teacherB, [classB.id, 'class-empty']]]) {
     const { service } = serviceEnvironment(teacher);
     const result = await service.getTeacherClasses();
     assert.equal(result.ok, true);
-    assert.deepEqual(result.data.map(row => row.id), [expected.id]);
+    assert.deepEqual(Array.from(result.data, row => row.id), expected);
   }
+});
+
+test('class totals come from each class relationship, including zero games', async () => {
+  const { service } = serviceEnvironment({ ...teacherA, role: 'admin' });
+  const { data } = await service.getTeacherClasses();
+  assert.deepEqual(Array.from(data, row => [row.id, row.gameCount]), [
+    [classA.id, 1], [classB.id, 1], ['class-empty', 0],
+  ]);
+});
+
+test('historical game counts use the registration timestamp and require admin access', async () => {
+  const admin = serviceEnvironment({ ...teacherA, role: 'admin' });
+  const result = await admin.service.getGamesBeforeClassCreation(classB.id, '2026-09-03');
+  assert.equal(result.ok, true);
+  assert.deepEqual({ ...result.data }, { total: 2, unassigned: 1, selectedClass: 0 });
+
+  const teacher = serviceEnvironment();
+  assert.equal((await teacher.service.getGamesBeforeClassCreation(classB.id, '2026-09-03')).reason, 'forbidden');
+  assert.equal(teacher.reads.length, 0);
 });
 
 test('a teacher cannot read, add to or delete the other teacher\'s class', async () => {
@@ -126,7 +160,7 @@ test('a profile with a different user ID is rejected', async () => {
 
 test('admin retains cross-class access, while teachers cannot load admin totals', async () => {
   const admin = serviceEnvironment({ ...teacherA, role: 'admin' });
-  assert.equal((await admin.service.getTeacherClasses()).data.length, 2);
+  assert.equal((await admin.service.getTeacherClasses()).data.length, 3);
   assert.equal((await admin.service.getStudentsByClass(classB.id)).data[0].id, studentB.id);
   assert.equal((await admin.service.getClassResults(classB.id)).ok, true);
   assert.equal((await admin.service.getAdminOverview()).ok, true);
@@ -141,6 +175,22 @@ function deferred() {
 
 const chooseClass = (env, classId) => env.node('teacherClassList').trigger('click', {
   closest: () => ({ dataset: { classId } }),
+});
+
+test('a teacher sees cross-class totals without gaining access to another class journal', async () => {
+  const env = await environment(profile, null, { dbService: {
+    async getTeacherClasses() { return { ok: true, data: [classA] }; },
+    async getClassGameCounts() { return { ok: true, data: [
+      { ...classA, game_count: 7 }, { ...classB, class_name: '<Other class>', game_count: 300 },
+    ] }; },
+  } });
+  assert.equal(env.node('classGameCountsTable').hidden, false);
+  assert.match(env.node('classGameCountsRows').innerHTML, /&lt;Other class&gt;.*300/);
+  assert.doesNotMatch(env.node('teacherClassList').innerHTML, /data-class-id="class-b"/);
+  assert.doesNotMatch(env.node('classGameCountsRows').innerHTML, /MAT-/);
+  await env.headerLogout('teacher');
+  assert.equal(env.node('classGameCountsTable').hidden, true);
+  assert.equal(env.node('classGameCountsRows').innerHTML, '');
 });
 
 test('old students and journal rows disappear immediately when changing classes', async () => {

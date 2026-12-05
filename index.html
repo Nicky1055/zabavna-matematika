@@ -153,6 +153,7 @@
     </aside>
 
     <section class="content">
+      <p id="gameSyncStatus" class="feedback" role="status" hidden></p>
       <section id="welcome" class="panel welcome-panel active" aria-labelledby="welcome-title">
         <div class="welcome-heading">
           <span class="welcome-sparkles" aria-hidden="true">✦ ⭐ ✦</span>
@@ -306,6 +307,7 @@
             <span class="robot-tear"></span>
           </div>
           <div class="robot-speech" id="robotSpeech">Натисни „Нов робот“.</div>
+          <p class="hint">Една игра включва 5 рунда.</p>
           <div class="actions-row center">
             <button class="btn" id="robotTrueBtn">Вярно е</button>
             <button class="btn btn--secondary" id="robotFalseBtn">Има грешка</button>
@@ -472,8 +474,24 @@
                 <div class="admin-stat"><span>Учители</span><strong id="adminTeacherCount">0</strong></div>
                 <div class="admin-stat"><span>Класове</span><strong id="adminClassCount">0</strong></div>
                 <div class="admin-stat"><span>Ученици</span><strong id="adminStudentCount">0</strong></div>
-                <div class="admin-stat"><span>Изиграни игри</span><strong id="adminGameCount">0</strong></div>
+                <div class="admin-stat"><span>Записи в дневниците</span><strong id="adminGameCount">0</strong></div>
               </div>
+              <p id="adminUnassignedGames" class="hint" hidden></p>
+            </section>
+
+            <section class="admin-overview" aria-labelledby="class-comparison-title">
+              <div class="teacher-section-head">
+                <h3 id="class-comparison-title">Сравнение на класовете</h3>
+                <button id="refreshClassGameCountsBtn" class="btn btn--ghost" type="button">Обнови сравнението</button>
+              </div>
+              <p id="classGameCountsMessage" class="feedback" role="status"></p>
+              <div id="classGameCountsTable" class="teacher-table-wrap" hidden>
+                <table class="teacher-table">
+                  <thead><tr><th>Клас</th><th>Училище</th><th>Учебна година</th><th>Завършени игри</th><th>Стари записи</th></tr></thead>
+                  <tbody id="classGameCountsRows"></tbody>
+                </table>
+              </div>
+              <p class="hint">Старите записи включват отделни рундове и не участват в новото отчитане.</p>
             </section>
 
             <div class="teacher-workspace">
@@ -512,6 +530,8 @@
                       <span class="teacher-kicker">Избран клас</span>
                       <h3 id="selected-class-title">Клас</h3>
                       <p id="selectedClassSchool"></p>
+                      <p id="selectedClassCreatedAt" class="hint"></p>
+                      <p id="selectedClassEarlierGames" class="hint" role="status" hidden></p>
                     </div>
                     <div class="class-summary-actions">
                       <div class="class-code-box">
@@ -583,9 +603,19 @@
                   <p id="onlineJournalMessage" class="feedback" role="status" aria-live="polite" aria-atomic="true"></p>
                   <p id="onlineJournalUpdatedAt" class="hint" hidden></p>
                   <div id="onlineJournal" class="online-journal" hidden>
+                    <h4>Справка по ученици</h4>
+                    <p class="hint">Обхваща всички игри с ново отчитане. Процентът е за задачите, решени от първи опит без показана подсказка. Използвайте справката като ориентир за напредъка.</p>
+                    <p id="classAssessmentMessage" class="feedback" role="status"></p>
+                    <div id="classAssessmentTable" class="teacher-table-wrap" hidden>
+                      <table class="teacher-table">
+                        <thead><tr><th>Ученик</th><th>Игри</th><th>Верни общо</th><th>От първи опит</th></tr></thead>
+                        <tbody id="classAssessmentRows"></tbody>
+                      </table>
+                    </div>
+                    <p class="hint">Подробният дневник показва последните 200 записа.</p>
                     <div class="teacher-table-wrap">
                       <table class="teacher-table teacher-table--journal">
-                        <thead><tr><th>Дата</th><th>Ученик</th><th>Игра</th><th>Резултат</th><th>Звезди</th><th>Време</th></tr></thead>
+                        <thead><tr><th>Дата</th><th>Ученик</th><th>Игра</th><th>Резултат</th><th>От първи опит</th><th>Звезди</th><th>Време</th></tr></thead>
                         <tbody id="onlineJournalRows"></tbody>
                       </table>
                       <p id="onlineJournalEmpty" class="teacher-empty-row">Все още няма онлайн резултати за този клас.</p>
@@ -650,9 +680,9 @@
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="supabase-config.js"></script>
   <script defer src="auth-service.js?v=20260921-1"></script>
-  <script defer src="db-service.js?v=20261025-1"></script>
-  <script defer src="app.js?v=20260831-7"></script>
-  <script defer src="teacher-panel.js?v=20261025-1"></script>
-  <script defer src="access-control.js?v=20260831-7"></script>
+  <script defer src="db-service.js?v=20261205-4"></script>
+  <script defer src="app.js?v=20261205-4"></script>
+  <script defer src="teacher-panel.js?v=20261205-4"></script>
+  <script defer src="access-control.js?v=20261205-3"></script>
 </body>
 </html>

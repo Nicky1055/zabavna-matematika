@@ -506,7 +506,7 @@ const GAME_RESULT_KEYS = Object.freeze({
   'Математически балони': 'balloons',
 });
 
-function saveResult(game, score, total, starsEarned = 0) {
+function saveResult(game, score, total, starsEarned = 0, attempt = null) {
   const log = readSavedList('mathLog');
   const student = state.student || 'Гост';
   const date = new Date().toLocaleString('bg-BG', { dateStyle: 'short', timeStyle: 'short' });
@@ -521,7 +521,9 @@ function saveResult(game, score, total, starsEarned = 0) {
       score,
       totalQuestions: total,
       stars: starsEarned,
-      timeSpentSeconds: Math.floor(currentElapsedMs() / 1000),
+      timeSpentSeconds: Number.isFinite(attempt?.startedAt) ? Math.max(0, Math.floor((Date.now() - attempt.startedAt) / 1000))
+        : Math.floor(currentElapsedMs() / 1000),
+      firstTryCorrect: attempt?.firstTry,
     });
   }
 }
@@ -605,14 +607,30 @@ function resetStudentProgress(message = '') {
 
 function initStudent() {
   storage.setItem('mathStudent', state.student);
+  const syncStatus = $('gameSyncStatus');
+  window.addEventListener('math:game-sync', event => {
+    const result = event.detail;
+    const message = result.ok ? 'Резултатът е записан в дневника на класа.'
+      : result.reason === 'session_expired' && result.pending ? 'Влез отново като ученик, за да запишем чакащите резултати в дневника.'
+        : result.pending ? 'Резултатът чака изпращане в дневника. Ще опитаме отново.'
+          : 'Резултатът не можа да се запише в дневника.';
+    setFeedback(syncStatus, message, result.ok ? 'good' : 'bad');
+    syncStatus.hidden = false;
+  });
+  const retryPending = () => { void window.dbService?.flushPendingGameResults?.(); };
+  window.addEventListener('online', retryPending);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') retryPending();
+  });
   window.addEventListener('math:student-access', event => {
     const detail = event.detail || {};
+    if (!detail.locked || detail.resetProgress) syncStatus.hidden = true;
+    if (detail.locked) retryPending();
     const newStudent = detail.locked ? String(detail.name || '').trim() || 'Гост' : 'Гост';
-    const oldStudent = state.student;
     state.student = newStudent;
     storage.setItem('mathStudent', state.student);
 
-    if (detail.resetProgress && newStudent !== oldStudent) {
+    if (detail.resetProgress) {
       const label = newStudent || 'Гост';
       resetStudentProgress(`${label} започва начисто. Успех! ⭐`);
     }
@@ -659,6 +677,9 @@ function startTraining() {
   state.training.tasks = uniqueTasks(Number($('questionCount').value));
   state.training.index = 0;
   state.training.score = 0;
+  state.training.firstTry = 0;
+  state.training.missed = false;
+  state.training.startedAt = Date.now();
   state.training.checked = false;
   state.training.completed = false;
   $('trainingAnswer').value = '';
@@ -681,7 +702,7 @@ function renderTraining() {
     if (!t.completed) {
       t.completed = true;
       showTrainingCelebration(t.score, t.tasks.length);
-      saveResult('Бърза тренировка', t.score, t.tasks.length, t.score * 2);
+      saveResult('Бърза тренировка', t.score, t.tasks.length, t.score * 2, t);
     }
     return;
   }
@@ -696,10 +717,16 @@ function renderTraining() {
   $('trainingHint').textContent = '';
   setFeedback($('trainingFeedback'), '');
   t.checked = false;
+  t.missed = false;
 }
 
 function advanceTrainingAfterCorrect() {
   const t = state.training;
+  if (t.index === t.tasks.length - 1) {
+    t.index++;
+    renderTraining();
+    return;
+  }
   clearTrainingAdvance();
   t.autoAdvanceId = setTimeout(() => {
     t.autoAdvanceId = null;
@@ -721,6 +748,7 @@ function checkTraining() {
   if (ans === task.answer) {
     t.checked = true;
     t.score++;
+    if (!t.missed) t.firstTry++;
     addStars(2);
     $('trainingAnswer').disabled = true;
     $('checkTrainingBtn').disabled = true;
@@ -728,6 +756,7 @@ function checkTraining() {
     $('trainingScore').textContent = `Точки: ${t.score}`;
     advanceTrainingAfterCorrect();
   } else {
+    t.missed = true;
     playWrongAnswerSound();
     setFeedback($('trainingFeedback'), encourage(`Опитай пак. Подсказка: ${task.hint}`), 'bad');
     $('trainingAnswer').focus();
@@ -752,6 +781,9 @@ function newBingo() {
   state.bingo.marked = new Set();
   state.bingo.current = null;
   state.bingo.moves = 0;
+  state.bingo.firstTry = 0;
+  state.bingo.answeredTasks = 0;
+  state.bingo.startedAt = Date.now();
   state.bingo.wrongs = 0;
   state.bingo.won = false;
   state.bingo.lost = false;
@@ -863,7 +895,7 @@ function nextBingoTask() {
     playBingoWinSound();
     showBingoCelebration();
     setFeedback($('bingoFeedback'), `${praise()} Попълни цялото бинго поле. ⭐`, 'good');
-    saveResult('Математическо бинго', 1, 1, state.bingo.marked.size * 2);
+    saveBingoResult();
     return;
   }
   const answer = openCells[rand(0, openCells.length - 1)].num;
@@ -902,10 +934,15 @@ function nextBingoTask() {
 
 function clickBingoCell(idx) {
   const b = state.bingo;
-  if (!b.current || b.won || b.lost) return;
+  if (!b.current || b.won || b.lost || b.marked.has(idx)) return;
   const value = b.board[idx];
   b.moves++;
   const isCorrect = value === b.current.answer;
+  if (!b.current.answered) {
+    b.current.answered = true;
+    b.answeredTasks++;
+    if (isCorrect) b.firstTry++;
+  }
   if (isCorrect) {
     playBingoTap(true);
     b.marked.add(idx);
@@ -917,7 +954,7 @@ function clickBingoCell(idx) {
       playBingoWinSound();
       showBingoCelebration();
       setFeedback($('bingoFeedback'), `${praise()} БИНГО! Имаш ред, колона или диагонал. ⭐`, 'good');
-      saveResult('Математическо бинго', 1, 1, b.marked.size * 2);
+      saveBingoResult();
     } else {
       renderBingoBoard();
       setFeedback($('bingoFeedback'), `${praise()} Това поле е точното. Продължаваме!`, 'good');
@@ -931,12 +968,18 @@ function clickBingoCell(idx) {
       b.current = null;
       playBingoLossSound();
       setFeedback($('bingoFeedback'), '☹️ Ти загуби! Започни нова игра и внимавай повече!', 'bad');
+      saveBingoResult();
     } else {
       playBingoTap(false);
       setFeedback($('bingoFeedback'), `Помисли внимателно! Това поле е ${value}. Потърси отговора на задачата още веднъж.`, 'bad');
     }
   }
   $('bingoMoves').textContent = `Опити: ${b.moves} • Грешки: ${b.wrongs || 0}/3`;
+}
+
+function saveBingoResult() {
+  const b = state.bingo;
+  saveResult('Математическо бинго', b.marked.size, b.answeredTasks, b.marked.size * 2, b);
 }
 
 function bingoWinLine() {
@@ -951,8 +994,11 @@ function bingoWinLine() {
 // Fact families
 function newFamily(autoStart = true) {
   if (autoStart) startTimer();
-  const a = rand(2, 10), b = rand(2, 10), p = a*b;
-  state.family = { a, b, p };
+  const a = rand(2, 10);
+  const other = rand(2, 9);
+  const b = other >= a ? other + 1 : other;
+  const p = a * b;
+  state.family = { a, b, p, startedAt: autoStart ? Date.now() : null };
   hideFamilyCelebration();
   const numbers = shuffle([a, b, p]);
   $('familyNumbers').innerHTML = numbers.map((n, idx) => '<span style="--i:' + idx + '">' + n + '</span>').join('');
@@ -1043,12 +1089,14 @@ function familyEquations() {
     [$('f2a').value, '×', $('f2b').value, $('f2c').value],
     [$('f3a').value, ':', $('f3b').value, $('f3c').value],
     [$('f4a').value, ':', $('f4b').value, $('f4c').value],
-  ].map(row => row.map((x, i) => i === 1 ? x : Number(x)));
+  ].map(row => row.map((x, i) => i === 1 || x === '' ? x : Number(x)));
 }
 
 function checkFamily() {
   startTimer();
   if (!state.family) newFamily();
+  if (state.family.completed) return;
+  state.family.startedAt ??= Date.now();
   const a = state.family.a;
   const b = state.family.b;
   const p = state.family.p;
@@ -1069,13 +1117,15 @@ function checkFamily() {
     return;
   }
   const ok = given.size === 4 && [...given].every(x => valid.has(x));
+  state.family.firstTry ??= [...given].filter(equation => valid.has(equation)).length;
   if (ok) {
+    state.family.completed = true;
     playFamilySound('success');
     animateFamilyGrid('family-success');
     showFamilyCelebration();
     addStars(4);
     setFeedback($('familyFeedback'), praise() + ' Откри цялото математическо семейство. ⭐', 'good');
-    saveResult('Открий семейството', 4, 4, 4);
+    if (!state.family.exampleShown) saveResult('Открий семейството', 4, 4, 4, state.family);
   } else {
     hideFamilyCelebration();
     playFamilySound('error');
@@ -1086,6 +1136,7 @@ function checkFamily() {
 
 function fillFamily() {
   if (!state.family) newFamily();
+  state.family.exampleShown = true;
   const a = state.family.a;
   const b = state.family.b;
   const p = state.family.p;
@@ -1170,25 +1221,51 @@ function hideRobotCelebration() {
   box.classList.remove('show');
 }
 
+const ROBOT_ROUNDS = 5;
+
 function newRobot(autoStart = true) {
   if (autoStart) startTimer();
+  state.robot = { rounds: 0, score: 0, firstTry: 0, stars: 0, startedAt: autoStart ? Date.now() : null };
+  nextRobotRound(state.robot);
+  if (autoStart) playRobotSound('new');
+}
+
+function nextRobotRound(game) {
+  if (state.robot !== game || game.rounds >= ROBOT_ROUNDS) return;
   const task = makeTask(selectedTables(), 'mixed');
   const truthful = Math.random() > 0.45;
   let said = task.answer;
   while (!truthful && said === task.answer) said = Math.max(1, task.answer + rand(-5, 6));
-  state.robot = { task, said, truthful, phase: 'truth' };
+  Object.assign(game, { task, said, truthful, phase: 'truth', missed: false });
   hideRobotCelebration();
   setRobotMood('thinking');
   $('robotSpeech').textContent = task.text + ' = ' + said;
   $('robotChoices').innerHTML = '';
-  setFeedback($('robotFeedback'), 'Роботът вярно ли е сметнал? Ти си неговият помощник.');
-  if (autoStart) playRobotSound('new');
+  setFeedback($('robotFeedback'), `Рунд ${game.rounds + 1} от ${ROBOT_ROUNDS}. Роботът вярно ли е сметнал?`);
+}
+
+function finishRobotRound(game, correct, stars, delay) {
+  game.phase = 'finished';
+  game.rounds++;
+  if (correct) {
+    game.score++;
+    if (!game.missed) game.firstTry++;
+  }
+  game.stars += stars;
+  if (game.rounds === ROBOT_ROUNDS) {
+    setFeedback($('robotFeedback'), `Край. Верни рундове: ${game.score}/${ROBOT_ROUNDS}. От първи опит: ${game.firstTry}.`, 'good');
+    saveResult('Грешката на робота', game.score, ROBOT_ROUNDS, game.stars, game);
+  } else {
+    scheduleGameTimeout(() => nextRobotRound(game), delay);
+  }
 }
 
 function answerRobot(isTrue) {
   startTimer();
   if (!state.robot) return newRobot();
   const r = state.robot;
+  if (r.phase !== 'truth') return;
+  r.startedAt ??= Date.now();
   if (isTrue === r.truthful) {
     addStars(2);
     if (r.truthful) {
@@ -1196,9 +1273,9 @@ function answerRobot(isTrue) {
       playRobotSound('success');
       showRobotCelebration('БРАВО!', 'Роботът сметна вярно, а ти го разпозна отлично!');
       setFeedback($('robotFeedback'), praise() + ' Роботът този път не сгреши. ⭐', 'good');
-      saveResult('Грешката на робота', 1, 1, 2);
-      scheduleGameTimeout(newRobot, 4800);
+      finishRobotRound(r, true, 2, 4800);
     } else {
+      r.phase = 'correction';
       setRobotMood('correcting');
       playRobotSound('choice');
       setFeedback($('robotFeedback'), praise() + ' Да, има грешка. Сега помогни на робота с правилния отговор.', 'good');
@@ -1209,17 +1286,19 @@ function answerRobot(isTrue) {
     playRobotSound('error');
     hideRobotCelebration();
     setFeedback($('robotFeedback'), encourage('Верният отговор на ' + r.task.text + ' е ' + r.task.answer + '. Роботът ще опита пак с теб.'), 'bad');
-    scheduleGameTimeout(newRobot, 1500);
+    finishRobotRound(r, false, 0, 1500);
   }
 }
 
 function showRobotChoices() {
-  const correct = state.robot.task.answer;
+  const game = state.robot;
+  const correct = game.task.answer;
   const choices = new Set([correct]);
   while (choices.size < 4) choices.add(Math.max(1, correct + rand(-9, 9)));
   $('robotChoices').innerHTML = shuffle([...choices]).map(n => '<button class="btn btn--ghost" data-value="' + n + '">' + n + '</button>').join('');
   document.querySelectorAll('#robotChoices button').forEach(btn => {
     btn.addEventListener('click', () => {
+      if (state.robot !== game || game.phase !== 'correction' || btn.disabled) return;
       if (Number(btn.dataset.value) === correct) {
         addStars(3);
         btn.classList.add('robot-choice-correct');
@@ -1227,9 +1306,10 @@ function showRobotChoices() {
         playRobotSound('success');
         showRobotCelebration('СУПЕР!', 'Поправи робота като истински учител!');
         setFeedback($('robotFeedback'), praise() + ' Поправи робота като истински учител. ⭐', 'good');
-        saveResult('Грешката на робота', 1, 1, 5);
-        scheduleGameTimeout(newRobot, 4800);
+        finishRobotRound(game, true, 5, 4800);
       } else {
+        btn.disabled = true;
+        game.missed = true;
         btn.classList.add('robot-choice-wrong');
         setRobotMood('error');
         playRobotSound('error');
@@ -1319,6 +1399,11 @@ function startTreasure(autoStart = true) {
   if (autoStart) startTimer();
   state.treasure.tasks = uniqueTasks(6, selectedTables(), 'mixed');
   state.treasure.index = 0;
+  state.treasure.completed = false;
+  state.treasure.startedAt = autoStart ? Date.now() : null;
+  state.treasure.firstTry = 0;
+  state.treasure.missed = false;
+  state.treasure.transitioning = false;
   hideTreasureCelebration();
   setTreasureMood('');
   $('treasureAnswer').value = '';
@@ -1335,13 +1420,15 @@ function renderTreasure() {
   }).join('');
   const task = state.treasure.tasks[i];
   if (!task) {
+    if (state.treasure.completed || !state.treasure.tasks.length) return;
+    state.treasure.completed = true;
     setTreasureMood('finished');
     $('treasureTask').textContent = '🏆';
     playTreasureSound('finish');
     showTreasureCelebration();
     setFeedback($('treasureFeedback'), praise() + ' Откри съкровището, математически откривателю! ⭐', 'good');
     addStars(8);
-    saveResult('Лов на съкровище', 6, 6, 20);
+    saveResult('Лов на съкровище', 6, 6, 20, state.treasure);
     return;
   }
   $('treasureTask').textContent = task.text + ' = ?';
@@ -1354,7 +1441,8 @@ function checkTreasure() {
   startTimer();
   if (!state.treasure.tasks.length) return startTreasure();
   const task = state.treasure.tasks[state.treasure.index];
-  if (!task) return;
+  const game = state.treasure;
+  if (!task || game.transitioning) return;
   const ans = Number($('treasureAnswer').value);
   if ($('treasureAnswer').value === '') {
     setTreasureMood('error');
@@ -1362,13 +1450,26 @@ function checkTreasure() {
     setFeedback($('treasureFeedback'), 'Напиши отговор, за да отключиш следата.', 'bad');
     return;
   }
+  game.startedAt ??= Date.now();
   if (ans === task.answer) {
+    if (!game.missed) game.firstTry++;
+    game.missed = false;
     setTreasureMood('good');
     playTreasureSound('step');
     addStars(2);
     state.treasure.index++;
-    scheduleGameTimeout(renderTreasure, 520);
+    if (state.treasure.index === state.treasure.tasks.length) renderTreasure();
+    else {
+      game.transitioning = true;
+      const tasks = game.tasks;
+      scheduleGameTimeout(() => {
+        if (state.treasure.tasks !== tasks) return;
+        game.transitioning = false;
+        renderTreasure();
+      }, 520);
+    }
   } else {
+    game.missed = true;
     setTreasureMood('error');
     playTreasureSound('error');
     setFeedback($('treasureFeedback'), encourage('Подсказка: ' + task.hint), 'bad');
@@ -1395,6 +1496,10 @@ const messages = [
   'АЗ ОБИЧАМ МАТЕМАТИКА'
 ];
 function newCode(autoStart = true) {
+  state.code.completed = false;
+  state.code.startedAt = autoStart ? Date.now() : null;
+  state.code.firstTry = 0;
+  state.code.missed = false;
   if (autoStart) startTimer();
   const message = messages[rand(0, messages.length - 1)];
   const letters = [...message];
@@ -1536,6 +1641,8 @@ function renderCode() {
   renderSecret();
   const task = state.code.tasks[state.code.index];
   if (!task) {
+    if (state.code.completed || !state.code.tasks.length) return;
+    state.code.completed = true;
     $('codeTask').textContent = '🔓';
     setFeedback($('codeFeedback'), `${praise()} Разкри тайното съобщение!`, 'good');
     playCheerfulApplause(5.2);
@@ -1543,7 +1650,7 @@ function renderCode() {
     showCodeFireworks();
     addStars(6);
     const completedTasks = state.code.tasks.filter(Boolean).length;
-    saveResult('Таен код', completedTasks, completedTasks, completedTasks * 2 + 6);
+    saveResult('Таен код', completedTasks, completedTasks, completedTasks * 2 + 6, state.code);
     return;
   }
   $('codeTask').textContent = `${task.text} = ?`;
@@ -1562,12 +1669,16 @@ function checkCode() {
     setFeedback($('codeFeedback'), 'Напиши отговор, за да разкрием буквата.', 'bad');
     return;
   }
+  state.code.startedAt ??= Date.now();
   if (ans === task.answer) {
+    if (!state.code.missed) state.code.firstTry++;
+    state.code.missed = false;
     playLetterSound();
     addStars(2);
     state.code.index++;
     renderCode();
   } else {
+    state.code.missed = true;
     playWrongAnswerSound();
     setFeedback($('codeFeedback'), encourage(task.hint), 'bad');
   }
@@ -1576,7 +1687,7 @@ function checkCode() {
 // Math balloons
 function startBalloons(autoStart = true) {
   if (autoStart) startTimer();
-  state.balloons = { task: null, round: 0, score: 0, total: 8, answered: false };
+  state.balloons = { task: null, round: 0, score: 0, total: 8, answered: false, firstTry: 0, startedAt: autoStart ? Date.now() : null };
   nextBalloonTask();
 }
 
@@ -1593,6 +1704,8 @@ function balloonChoices(answer) {
 function nextBalloonTask() {
   const b = state.balloons;
   if (b.round >= b.total) {
+    if (b.completed) return;
+    b.completed = true;
     b.task = null;
     $('balloonTask').textContent = 'Готово!';
     $('balloonProgress').textContent = 'Край на играта.';
@@ -1600,11 +1713,12 @@ function nextBalloonTask() {
     $('balloonField').innerHTML = '';
     setFeedback($('balloonFeedback'), `${praise()} Пукна ${b.score} верни балона.`, 'good');
     playCheerfulApplause(4.8);
-    saveResult('Математически балони', b.score, b.total, b.score * 2);
+    saveResult('Математически балони', b.score, b.total, b.score * 2, b);
     return;
   }
   b.task = makeTask(selectedTables(), 'mixed');
   b.answered = false;
+  b.missed = false;
   $('balloonProgress').textContent = `Задача ${b.round + 1} от ${b.total}`;
   $('balloonScore').textContent = `Точки: ${b.score}`;
   $('balloonTask').textContent = `${b.task.text} = ?`;
@@ -1647,19 +1761,23 @@ function playBalloonPop() {
 function clickBalloon(btn) {
   startTimer();
   const b = state.balloons;
-  if (!b.task || b.answered) return;
+  if (!b.task || b.answered || btn.disabled) return;
+  b.startedAt ??= Date.now();
   const value = Number(btn.dataset.value);
   if (value === b.task.answer) {
     b.answered = true;
     b.score++;
+    if (!b.missed) b.firstTry++;
     addStars(2);
     playBalloonPop();
     btn.classList.add('pop');
     document.querySelectorAll('#balloonField .balloon').forEach(x => x.disabled = true);
     setFeedback($('balloonFeedback'), `${praise()} Пук! Това беше точният балон. ⭐`, 'good');
     b.round++;
-    scheduleGameTimeout(nextBalloonTask, 1500);
+    if (b.round === b.total) nextBalloonTask();
+    else scheduleGameTimeout(() => { if (state.balloons === b) nextBalloonTask(); }, 1500);
   } else {
+    b.missed = true;
     btn.disabled = true;
     playWrongAnswerSound();
     setFeedback($('balloonFeedback'), encourage(`Този балон е ${value}. Огледай останалите и пробвай пак.`), 'bad');
@@ -1740,7 +1858,9 @@ function initEvents() {
   $('startTrainingBtn').addEventListener('click', startTraining);
   $('checkTrainingBtn').addEventListener('click', checkTraining);
   $('showHintBtn').addEventListener('click', () => {
-    const task = state.training.tasks[state.training.index];
+    const training = state.training;
+    const task = training.tasks[training.index];
+    if (task && !training.checked) training.missed = true;
     $('trainingHint').textContent = task ? task.hint : 'Започни нова игра.';
   });
   bindEnter('trainingAnswer', checkTraining);
