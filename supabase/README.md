@@ -38,6 +38,13 @@ pupil, including final answers and first-try answers, regardless of the
 example does not produce a journal record. These are practice metrics from
 client-side games, not independently proctored assessment results.
 
+For the addition/subtraction and logic modules, apply
+`20261206_practice_modules.sql` after the assessment migration and before
+deploying the new frontend. It adds a nullable level to the journal and a
+student-session RPC for the three six-question games. Only Competition mode
+sends results. Existing games still use the previous RPCs. New competition
+results use the same pupil and class totals.
+
 ## Authorization
 
 Teachers read and manage only classes whose teacher_id equals auth.uid().

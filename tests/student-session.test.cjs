@@ -128,6 +128,17 @@ test('a completed game sends the measured first-try count with the secure studen
   assert.equal(calls[0].args.p_total_questions, 5);
   assert.equal(calls[0].args.p_session_token, session.sessionToken);
 });
+test('a practice game retries with the same attempt and selected difficulty', async () => {
+  const offline = service('student', session, new Error('offline'));
+  const attempt = { gameKey: 'number_bridge', score: 4, totalQuestions: 6, stars: 8, timeSpentSeconds: 30,
+    firstTryCorrect: 4, practiceLevel: '1000:subtract:with' };
+  assert.equal((await offline.db.saveGameResult(attempt)).pending, true);
+  const online = service('student', session, undefined, offline.local);
+  assert.equal((await online.db.flushPendingGameResults()).saved, 1);
+  assert.equal(online.calls[0].name, 'math_save_practice_result');
+  assert.deepEqual({ ...online.calls[0].args }, { ...offline.calls[0].args });
+  assert.equal(online.calls[0].args.p_practice_level, attempt.practiceLevel);
+});
 test('old identity-only browser sessions are discarded on reload', async () => {
   const env = await environment(null, { studentId: 'old', classId: 'old', studentName: 'Old', className: 'Old' }, { legacyStudent: true });
   assert.equal(env.role(), 'guest');

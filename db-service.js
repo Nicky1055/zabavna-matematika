@@ -103,7 +103,8 @@
           return reportGameSync({ ok: false, pending: true, reason: 'session_expired' });
         }
         const [key, game] = games[0];
-        const rpc = game.payload.p_first_try_correct === undefined ? 'math_save_game_result_v2' : 'math_save_game_result_v3';
+        const rpc = game.payload.p_practice_level !== undefined ? 'math_save_practice_result'
+          : game.payload.p_first_try_correct === undefined ? 'math_save_game_result_v2' : 'math_save_game_result_v3';
         const result = await callRpc(rpc, { ...game.payload, p_session_token: session.sessionToken });
         if (result.ok || result.reason === 'invalid_result') {
           pendingGames.delete(key);
@@ -144,6 +145,7 @@
         p_time_spent_seconds: Number.isFinite(parsedTimeSpent) ? Math.max(0, Math.floor(parsedTimeSpent)) : null,
       };
       if (Number.isSafeInteger(resultData.firstTryCorrect)) payload.p_first_try_correct = resultData.firstTryCorrect;
+      if (resultData.practiceLevel) payload.p_practice_level = resultData.practiceLevel;
 
       const key = PENDING_GAME_PREFIX + payload.p_attempt_id;
       const game = { studentId: studentSession.studentId, classId: studentSession.classId, payload };
@@ -488,7 +490,7 @@
       if (!ownership.ok) return ownership;
       const { data, error, count } = await window.supabaseClient
         .from('game_results')
-        .select('id, student_id, class_id, student_name, game_key, score, total_questions, stars, time_spent_seconds, played_at, first_try_correct', { count: 'exact' })
+        .select('id, student_id, class_id, student_name, game_key, score, total_questions, stars, time_spent_seconds, played_at, first_try_correct, practice_level', { count: 'exact' })
         .eq('class_id', classId)
         .order('played_at', { ascending: false })
         .limit(200);
