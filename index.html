@@ -4,7 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Забавна математика • Начален етап</title>
-  <link rel="stylesheet" href="style.css?v=20261205-5" />
+  <link rel="stylesheet" href="style.css?v=20261206-1" />
+  <link rel="stylesheet" href="practice.css?v=20261206-6" />
 </head>
 <body>
   <header class="hero">
@@ -31,7 +32,7 @@
         </div>
       </section>
 
-      <p class="eyebrow">Умножение и деление • Начален етап</p>
+      <p class="eyebrow">Математика за 1.–4. клас</p>
       <h1><button id="siteHomeBtn" class="site-home-button" type="button" title="Към началото в режим Гост">Математически игри</button></h1>
       <p class="subtitle">Весели математически мисии с точки, похвали и задачи за смели ученици и млади математици.</p>
     </div>
@@ -96,41 +97,50 @@
   <main class="layout">
     <aside class="side-card">
       <h2>Игри</h2>
-      <div class="mode-card">
-        <label for="gameMode">Режим на задачите</label>
-        <select id="gameMode" class="sr-only" aria-label="Режим на задачите">
-          <option value="table-2">Само таблицата по 2</option>
-          <option value="table-3">Само таблицата по 3</option>
-          <option value="table-4">Само таблицата по 4</option>
-          <option value="table-5">Само таблицата по 5</option>
-          <option value="table-6">Само таблицата по 6</option>
-          <option value="table-7">Само таблицата по 7</option>
-          <option value="table-8">Само таблицата по 8</option>
-          <option value="table-9">Само таблицата по 9</option>
-          <option value="table-10">Само таблицата по 10</option>
-          <option value="all-tables">Цялата таблица за умножение и деление</option>
-        </select>
-        <div class="mode-buttons" role="group" aria-label="Избор на таблица">
-          <button class="mode-button" type="button" data-mode="table-2">×2</button>
-          <button class="mode-button" type="button" data-mode="table-3">×3</button>
-          <button class="mode-button" type="button" data-mode="table-4">×4</button>
-          <button class="mode-button" type="button" data-mode="table-5">×5</button>
-          <button class="mode-button" type="button" data-mode="table-6">×6</button>
-          <button class="mode-button" type="button" data-mode="table-7">×7</button>
-          <button class="mode-button" type="button" data-mode="table-8">×8</button>
-          <button class="mode-button" type="button" data-mode="table-9">×9</button>
-          <button class="mode-button" type="button" data-mode="table-10">×10</button>
-          <button class="mode-button mode-button--all" type="button" data-mode="all-tables">Цялата таблица × ÷</button>
+      <nav class="tabs practice-module-nav" aria-label="Нови модули">
+        <button class="tab" type="button" data-tab="arithmetic" disabled>➕ Събиране и изваждане</button>
+        <button class="tab" type="button" data-tab="logic" disabled>🧩 Логически задачи</button>
+      </nav>
+      <details class="multiplication-menu" open>
+        <summary>Умножение и деление</summary>
+        <div class="mode-card">
+          <label for="gameMode">Режим на задачите</label>
+          <select id="gameMode" class="sr-only" aria-label="Режим на задачите">
+            <option value="table-2">Само таблицата по 2</option>
+            <option value="table-3">Само таблицата по 3</option>
+            <option value="table-4">Само таблицата по 4</option>
+            <option value="table-5">Само таблицата по 5</option>
+            <option value="table-6">Само таблицата по 6</option>
+            <option value="table-7">Само таблицата по 7</option>
+            <option value="table-8">Само таблицата по 8</option>
+            <option value="table-9">Само таблицата по 9</option>
+            <option value="table-10">Само таблицата по 10</option>
+            <option value="all-tables">Цялата таблица за умножение и деление</option>
+          </select>
+          <div class="mode-buttons" role="group" aria-label="Избор на таблица">
+            <button class="mode-button" type="button" data-mode="table-2">×2</button>
+            <button class="mode-button" type="button" data-mode="table-3">×3</button>
+            <button class="mode-button" type="button" data-mode="table-4">×4</button>
+            <button class="mode-button" type="button" data-mode="table-5">×5</button>
+            <button class="mode-button" type="button" data-mode="table-6">×6</button>
+            <button class="mode-button" type="button" data-mode="table-7">×7</button>
+            <button class="mode-button" type="button" data-mode="table-8">×8</button>
+            <button class="mode-button" type="button" data-mode="table-9">×9</button>
+            <button class="mode-button" type="button" data-mode="table-10">×10</button>
+            <button class="mode-button mode-button--all" type="button" data-mode="all-tables">Цялата таблица × ÷</button>
+          </div>
         </div>
-      </div>
-      <nav class="tabs" aria-label="Избор на игра">
-        <button class="tab" data-tab="training">⚡ Тренировка</button>
-        <button class="tab" data-tab="bingo">🎯 Бинго</button>
-        <button class="tab" data-tab="families">👨‍👩‍👧 Семейства</button>
-        <button class="tab" data-tab="robot">🤖 Грешката на робота</button>
-        <button class="tab" data-tab="treasure">🗺️ Съкровище</button>
-        <button class="tab" data-tab="code">🔐 Таен код</button>
-        <button class="tab" data-tab="balloons">🎈 Балони</button>
+        <nav class="tabs" aria-label="Игри за умножение и деление">
+          <button class="tab" data-tab="training">⚡ Тренировка</button>
+          <button class="tab" data-tab="bingo">🎯 Бинго</button>
+          <button class="tab" data-tab="families">👨‍👩‍👧 Семейства</button>
+          <button class="tab" data-tab="robot">🤖 Грешката на робота</button>
+          <button class="tab" data-tab="treasure">🗺️ Съкровище</button>
+          <button class="tab" data-tab="code">🔐 Таен код</button>
+          <button class="tab" data-tab="balloons">🎈 Балони</button>
+        </nav>
+      </details>
+      <nav class="tabs" aria-label="Дневници и резултати">
         <button class="tab" data-tab="teacher">🧑‍🏫 Учителски панел</button>
         <button id="deviceResultsTab" class="tab" type="button" data-tab="deviceResults" hidden>Резултати на това устройство</button>
       </nav>
@@ -159,7 +169,7 @@
           <span class="welcome-sparkles" aria-hidden="true">✦ ⭐ ✦</span>
           <p class="welcome-kicker">Математическите приключения започват тук</p>
           <h2 id="welcome-title" tabindex="-1">Добре дошли в Забавна Математика!</h2>
-          <p>Избери как искаш да играеш, а после отвори любима игра от менюто вляво.</p>
+          <p>Избери събиране и изваждане, умножение и деление или логически задачи.</p>
         </div>
 
         <div class="welcome-guide">
@@ -167,7 +177,7 @@
             <span class="welcome-guide-icon" aria-hidden="true">🎮</span>
             <div>
               <h3>Играй като Гост</h3>
-              <p>Избери число от таблицата вляво и кликни върху някоя от 7-те забавни игри за свободна тренировка.</p>
+              <p>Отвори игра от менюто за свободна тренировка.</p>
             </div>
           </section>
           <section class="welcome-guide-row welcome-guide-row--student">
@@ -185,6 +195,50 @@
             </div>
           </section>
         </div>
+      </section>
+
+      <section id="arithmetic" class="panel practice-panel" aria-labelledby="arithmetic-title">
+        <div class="panel-head">
+          <div><h2 id="arithmetic-title" tabindex="-1">Събиране и изваждане</h2><p>Избери задачи и премини през шест рунда.</p></div>
+          <button class="btn btn--ghost" type="button" data-practice-home>Начало</button>
+        </div>
+        <form id="arithmeticSetup" class="practice-setup">
+          <label>Числов кръг<select name="range">
+            <option value="20">До 20</option><option value="100">До 100</option>
+            <option value="1000">До 1 000</option><option value="999999999999">До 999 999 999 999</option>
+          </select></label>
+          <label>Действие<select name="operation">
+            <option value="mixed">Събиране и изваждане</option><option value="add">Събиране</option><option value="subtract">Изваждане</option>
+          </select></label>
+          <label>Трудност<select name="regroup">
+            <option value="without">Без преминаване и заемане</option><option value="with">С преминаване и заемане</option><option value="mixed">Смесени задачи</option>
+          </select></label>
+          <label>Режим<select name="playMode">
+            <option value="learning">Обучение</option><option value="competition">Състезание</option>
+          </select></label>
+          <p class="practice-mode-help" aria-live="polite"></p>
+          <button class="practice-picker" type="submit" name="game" value="number_bridge" id="startNumberBridge"><strong>🌉 Мост на числата</strong><span>Напиши отговора и преведи лисицата през реката.</span></button>
+          <button class="practice-picker" type="submit" name="game" value="space_mail"><strong>🚀 Космическа поща</strong><span>Избери правилната пратка, за да стигнеш до планетата.</span></button>
+        </form>
+        <div class="practice-play" hidden></div>
+      </section>
+
+      <section id="logic" class="panel practice-panel" aria-labelledby="logic-title">
+        <div class="panel-head">
+          <div><h2 id="logic-title" tabindex="-1">Логически задачи</h2><p>Намери закономерност, подреди следите и отключи съкровището.</p></div>
+          <button class="btn btn--ghost" type="button" data-practice-home>Начало</button>
+        </div>
+        <form id="logicSetup" class="practice-setup practice-setup--logic">
+          <label>Клас<select name="grade">
+            <option value="1">1. клас</option><option value="2">2. клас</option><option value="3">3. клас</option><option value="4">4. клас</option>
+          </select></label>
+          <label>Режим<select name="playMode">
+            <option value="learning">Обучение</option><option value="competition">Състезание</option>
+          </select></label>
+          <p class="practice-mode-help" aria-live="polite"></p>
+          <button class="practice-picker" type="submit"><strong>🔍 Остров на загадките</strong><span>Шест авторски загадки с обяснения след отговора.</span></button>
+        </form>
+        <div class="practice-play" hidden></div>
       </section>
 
       <section id="training" class="panel" aria-labelledby="training-title">
@@ -673,15 +727,17 @@
   </main>
 
   <footer class="footer">
-    <p>Сайтът работи без регистрация и без интернет връзка след отваряне на файла. Подходящ е за интерактивна дъска, таблети и компютри.</p>
+    <p>Игрите са достъпни като гост. Влез като ученик, за да запишеш резултатите в дневника на класа.</p>
   </footer>
 
+  <script defer src="app.js?v=20261206-4"></script>
+  <script defer src="practice-content.js?v=20261206-2"></script>
+  <script defer src="practice-games.js?v=20261206-6"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="supabase-config.js"></script>
   <script defer src="auth-service.js?v=20260921-1"></script>
-  <script defer src="db-service.js?v=20261205-4"></script>
-  <script defer src="app.js?v=20261205-4"></script>
-  <script defer src="teacher-panel.js?v=20261205-5"></script>
+  <script defer src="db-service.js?v=20261206-1"></script>
+  <script defer src="teacher-panel.js?v=20261206-1"></script>
   <script defer src="access-control.js?v=20261205-3"></script>
 </body>
 </html>

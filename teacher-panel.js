@@ -7,6 +7,9 @@
     treasure: 'Съкровище',
     secret_code: 'Таен код',
     balloons: 'Балони',
+    number_bridge: 'Мост на числата',
+    space_mail: 'Космическа поща',
+    logic_island: 'Остров на загадките',
   });
 
   const panelState = {
@@ -433,7 +436,7 @@
       '<tr>',
       `<td>${escapeText(formatPlayedAt(result.played_at))}</td>`,
       `<td>${escapeText(result.student_name || 'Ученик')}</td>`,
-      `<td>${escapeText(GAME_NAMES[result.game_key] || result.game_key)}</td>`,
+      `<td>${escapeText(GAME_NAMES[result.game_key] || result.game_key)}${result.practice_level && window.mathPracticeContent ? `<small class="practice-journal-level">${escapeText(window.mathPracticeContent.levelLabel(result.practice_level))}</small>` : ''}</td>`,
       `<td>${escapeText(result.score)}/${escapeText(result.total_questions)}</td>`,
       `<td>${result.first_try_correct == null ? 'Стар запис' : `${escapeText(result.first_try_correct)}/${escapeText(result.total_questions)}`}</td>`,
       `<td>${escapeText(result.stars)}</td>`,

@@ -76,14 +76,19 @@ function stopGameActivity() {
   pendingGameTimeouts.forEach(id => clearTimeout(id));
   pendingGameTimeouts.clear();
   pauseTimer(state.timerPausedManually);
+  stopGameAudio();
+  document.querySelectorAll('.code-fireworks-screen').forEach(overlay => overlay.remove());
+}
+
+function stopGameAudio() {
   stopApplausePlayback();
   const audio = sharedAudio;
   sharedAudio = null;
   if (audio && audio.state !== 'closed') void audio.close().catch(() => {});
-  document.querySelectorAll('.code-fireworks-screen').forEach(overlay => overlay.remove());
 }
 
 function clearGameSession() {
+  window.mathPractice?.reset();
   state.training = { tasks: [], index: 0, score: 0, checked: false, completed: false, autoAdvanceId: null };
   state.bingo = { board: [], marked: new Set(), current: null, moves: 0, wrongs: 0, won: false, lost: false };
   state.family = null;
@@ -482,6 +487,12 @@ function initTabs() {
       if (btn.dataset.tab === 'deviceResults') {
         $('deviceResults').scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
+      if (btn.dataset.tab === 'arithmetic' || btn.dataset.tab === 'logic') {
+        stopGameActivity();
+        const title = $(`${btn.dataset.tab}-title`);
+        title.focus({ preventScroll: true });
+        $(btn.dataset.tab).scrollIntoView({ block: 'start' });
+      }
     });
   });
   window.addEventListener('math:device-results-access', renderLog);
@@ -504,14 +515,19 @@ const GAME_RESULT_KEYS = Object.freeze({
   'Лов на съкровище': 'treasure',
   'Таен код': 'secret_code',
   'Математически балони': 'balloons',
+  'Мост на числата': 'number_bridge',
+  'Космическа поща': 'space_mail',
+  'Остров на загадките': 'logic_island',
 });
 
 function saveResult(game, score, total, starsEarned = 0, attempt = null) {
   const log = readSavedList('mathLog');
   const student = state.student || 'Гост';
   const date = new Date().toLocaleString('bg-BG', { dateStyle: 'short', timeStyle: 'short' });
-  const duration = currentElapsedTime();
-  log.unshift({ student, game, score, total, date, duration });
+  const timeSpentSeconds = Number.isFinite(attempt?.startedAt) ? Math.max(0, Math.floor((Date.now() - attempt.startedAt) / 1000))
+    : Math.floor(currentElapsedMs() / 1000);
+  const duration = attempt?.practiceLevel ? formatDuration(timeSpentSeconds * 1000) : currentElapsedTime();
+  log.unshift({ student, game, score, total, date, duration, practiceLevel: attempt?.practiceLevel });
   storage.setItem('mathLog', JSON.stringify(log.slice(0, 200)));
   renderLog();
 
@@ -521,9 +537,9 @@ function saveResult(game, score, total, starsEarned = 0, attempt = null) {
       score,
       totalQuestions: total,
       stars: starsEarned,
-      timeSpentSeconds: Number.isFinite(attempt?.startedAt) ? Math.max(0, Math.floor((Date.now() - attempt.startedAt) / 1000))
-        : Math.floor(currentElapsedMs() / 1000),
+      timeSpentSeconds,
       firstTryCorrect: attempt?.firstTry,
+      practiceLevel: attempt?.practiceLevel,
     });
   }
 }
@@ -573,6 +589,7 @@ function clearTeacherResults() {
 
 function resetStudentProgress(message = '') {
   stopGameActivity();
+  window.mathPractice?.reset();
   setStars(0);
   resetTimer();
 
